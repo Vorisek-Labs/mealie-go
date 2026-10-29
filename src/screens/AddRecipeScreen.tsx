@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { AiImportUnsupportedError, api, ImportConnectionError } from '../lib/mealieApi';
 import type { GroupAiSettings } from '../lib/mealieApi';
 import type { RecipeSummary } from '../types';
-import { colors, radius, spacing, typography } from '../theme';
+import { radius, spacing, typography, makeStyles, useTheme } from '../theme';
 import type { RecipesStackParams } from '../navigation/RootNavigator';
 
 type Props = {
@@ -28,6 +28,8 @@ const TRANSLATE_LANGUAGE_NAMES: Record<string, string> = {
 };
 
 export default function AddRecipeScreen({ navigation }: Props) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { t, i18n } = useTranslation();
   const [mode, setMode] = useState<Mode>('url');
   const [url, setUrl] = useState('');
@@ -396,6 +398,8 @@ export default function AddRecipeScreen({ navigation }: Props) {
 }
 
 function ToggleRow({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <TouchableOpacity style={styles.parseRow} onPress={() => onChange(!value)} activeOpacity={0.7}>
       <Text style={styles.parseLabel}>{label}</Text>
@@ -409,7 +413,7 @@ function ToggleRow({ label, value, onChange }: { label: string; value: boolean; 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => StyleSheet.create({
   progressText: {
     fontSize: typography.size.sm,
     color: colors.textSecondary,
@@ -580,4 +584,4 @@ const styles = StyleSheet.create({
     fontWeight: typography.weight.medium,
     color: colors.textPrimary,
   },
-});
+}));

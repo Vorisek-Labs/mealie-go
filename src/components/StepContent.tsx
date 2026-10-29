@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { parseStepContent } from '../lib/stepContent';
 import type { StepImage } from '../lib/stepContent';
 import type { ViewableImage } from './ImageViewerModal';
-import { colors, radius } from '../theme';
+import { makeStyles, radius } from '../theme';
 
 interface Props {
   text: string;
@@ -33,6 +33,7 @@ export default function StepContent({ text, textStyle, transformText, onPressIma
 function StepPhoto({ image, token, onPress }: {
   image: StepImage; token: string; onPress?: (image: ViewableImage) => void;
 }) {
+  const styles = useStyles();
   const [failed, setFailed] = useState(false);
   const [aspectRatio, setAspectRatio] = useState(4 / 3);
   if (failed) return null;
@@ -71,6 +72,6 @@ function fileNameFromUri(uri: string): string | undefined {
   }
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => StyleSheet.create({
   photo: { width: '100%', borderRadius: radius.sm, backgroundColor: colors.surfaceElevated },
-});
+}));

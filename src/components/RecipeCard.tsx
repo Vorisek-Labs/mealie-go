@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useFavorites } from '../context/FavoritesContext';
 import { recipeImageSource } from '../lib/mealieApi';
 import type { RecipeImageSize } from '../lib/mealieApi';
-import { colors, radius, spacing, typography } from '../theme';
+import { radius, spacing, typography, makeStyles } from '../theme';
 import type { RecipeSummary } from '../types';
 
 interface Props {
@@ -18,6 +18,7 @@ interface Props {
 const IMAGE_SIZES: RecipeImageSize[] = ['tiny-original', 'min-original', 'original'];
 
 export default function RecipeCard({ recipe, onPress }: Props) {
+  const styles = useStyles();
   const { serverUrl, token } = useAuth();
   const { isFavorite, toggleFavorite } = useFavorites();
   const [sizeIndex, setSizeIndex] = useState(0);
@@ -69,7 +70,7 @@ export default function RecipeCard({ recipe, onPress }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
@@ -134,4 +135,4 @@ const styles = StyleSheet.create({
     fontSize: typography.size.xs,
     color: colors.textDisabled,
   },
-});
+}));
