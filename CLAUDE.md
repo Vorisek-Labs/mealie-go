@@ -143,6 +143,11 @@ MealieGo/
 
 ### Theme — Warm Terracotta/Orange, Dark Mode First
 
+Light and dark palettes live in `src/theme/index.ts`. Settings > Appearance picks System, Light or Dark (default System,
+saved on the device). There is no static `colors` export: styles are built with `makeStyles(colors => StyleSheet.create(...))`
+and read with `useStyles()` inside the component; use `useTheme()` for a colour outside a stylesheet. The values below are
+the dark palette.
+
 The palette actually shipped (in `src/theme/index.ts`) is a warm orange-on-near-black scheme
 matching the app icon, not the herb-green palette originally planned here — this doc previously
 described the wrong colors. Current values:
@@ -400,8 +405,8 @@ Public link format for recipients (Vue SPA route, not an API route):
 | GET | `/api/households/shopping/lists/{id}` | Returns list + `listItems` array |
 | POST | `/api/households/shopping/lists` | Body: `{ name }` |
 | DELETE | `/api/households/shopping/lists/{id}` | |
-| POST | `/api/households/shopping/items` | Body: `{ shoppingListId, note, isFood, checked }` |
-| PUT | `/api/households/shopping/items/{id}` | Full item body to update |
+| POST | `/api/households/shopping/items` | Body: `{ shoppingListId, note, isFood, checked }`. **Replies with `{ createdItems, updatedItems, deletedItems }` (Mealie 3.x), not the item.** Text already on the list is merged into that line and comes back in `updatedItems`. |
+| PUT | `/api/households/shopping/items/{id}` | Full item body to update. Same wrapper reply. |
 | DELETE | `/api/households/shopping/items/{id}` | |
 | POST | `/api/households/shopping/lists/{id}/recipe` | **Body is a JSON array**, even for one recipe: `[{ recipeId, recipeIncrementQuantity }]`. Omit `recipeIngredients` and the server pulls each recipe's full ingredient list itself. The original code here sent a bare object instead of an array — would have 422'd the first time it was actually exercised; fixed as `api.addRecipesToShoppingList()`. There's also a deprecated singular `/recipe/{recipe_id}` route; don't use it, the bulk one replaces it. |
 | POST | `/api/households/shopping/lists/{id}/recipe/{recipeId}/delete` | Removes/decrements exactly the ingredients that recipe contributed. Body: `{ recipeDecrementQuantity }` (defaults to 1 server-side; the app always sends 1). `api.removeRecipeFromShoppingList()`. **Not** the same shape as the deprecated singular *add* route above — this one has a `/delete` suffix and is the real, non-deprecated removal endpoint. |
@@ -411,6 +416,14 @@ route does not exist in Mealie 3.x: the server answers it with its web page (HTT
 `useShoppingListDetail` swallows that, so the list silently never grouped by label (Produce, Meat, Dairy...).
 `groupByLabel` (`src/lib/shoppingGroups.ts`) builds the sections in label order and keeps any item whose label no
 longer exists in an unlabelled section instead of dropping it.
+
+**Adding or checking off an item (reply shape).** Mealie 3.x answers `POST`/`PUT` on shopping items with
+`{ createdItems, updatedItems, deletedItems }`, not the item; older servers answered with the item. The app used to put
+that reply straight into the list, so a new row had no text and showed the fallback "Item" (and a checked row broke the
+same way) until the next refresh. `normalizeItemChanges` (`src/lib/shoppingItems.ts`, used by `api.addShoppingItem` and
+`api.updateShoppingItem`) reads both shapes and `applyItemChanges` applies created/updated/deleted to the list; the row
+label (`itemLabel`) skips an empty `display`. Mealie shows a typed item with a leading quantity ("1 paper towels") because
+it defaults the quantity to 1; sending `quantity: 0` shows just the text.
 
 **"Merge duplicates" (`planMerge` in `src/lib/shoppingMerge.ts`) groups by identity, never by note.** Two items are
 duplicates only if they are the same food *and* the same unit, or identical free-text lines with no food;
