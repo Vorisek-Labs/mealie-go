@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { RecipeSummary } from '../types';
 
 export type SortDirection = 'asc' | 'desc';
@@ -44,10 +45,55 @@ export const SORT_OPTIONS: RecipeSortOption[] = [
   { key: 'favorites', icon: '♥', orderBy: null, defaultDirection: 'desc' },
 ];
 
-export const DEFAULT_SORT: RecipeSort = { key: 'name', direction: 'asc' };
+// Built-in default, used until someone picks their own in Settings.
+export const DEFAULT_SORT: RecipeSort = { key: 'created', direction: 'desc' };
 
 export function sortOption(key: RecipeSortKey): RecipeSortOption {
   return SORT_OPTIONS.find(o => o.key === key) ?? SORT_OPTIONS[0];
+}
+
+// The user's chosen default sort — device-level, like the unit and language
+// preferences. Cached in memory after the first read so every list after the
+// first opens without waiting on storage, and broadcast on change so lists that
+// are already mounted (the Recipes tab never unmounts) pick it up immediately.
+const DEFAULT_SORT_KEY = 'mealie_go.default_sort';
+let cachedDefaultSort: RecipeSort | null = null;
+const defaultSortListeners = new Set<(sort: RecipeSort) => void>();
+
+function parseSort(raw: string | null): RecipeSort | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw);
+    if (SORT_OPTIONS.some(o => o.key === v?.key) && (v.direction === 'asc' || v.direction === 'desc')) {
+      return { key: v.key, direction: v.direction };
+    }
+  } catch {}
+  return null;
+}
+
+export async function getDefaultSortPreference(): Promise<RecipeSort> {
+  if (cachedDefaultSort) return cachedDefaultSort;
+  let stored: RecipeSort | null = null;
+  try {
+    stored = parseSort(await AsyncStorage.getItem(DEFAULT_SORT_KEY));
+  } catch {}
+  cachedDefaultSort = stored ?? DEFAULT_SORT;
+  return cachedDefaultSort;
+}
+
+export async function setDefaultSortPreference(sort: RecipeSort): Promise<void> {
+  cachedDefaultSort = sort;
+  defaultSortListeners.forEach(listener => listener(sort));
+  await AsyncStorage.setItem(DEFAULT_SORT_KEY, JSON.stringify(sort));
+}
+
+export function subscribeToDefaultSort(listener: (sort: RecipeSort) => void): () => void {
+  defaultSortListeners.add(listener);
+  return () => { defaultSortListeners.delete(listener); };
+}
+
+export function sameSort(a: RecipeSort, b: RecipeSort): boolean {
+  return a.key === b.key && a.direction === b.direction;
 }
 
 // Picking the option that's already active reverses it; picking a different one

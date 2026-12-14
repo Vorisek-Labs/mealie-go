@@ -6,6 +6,11 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { getUnitSystemPreference, setUnitSystemPreference } from '../lib/unitConversion';
 import type { UnitSystemPreference } from '../lib/unitConversion';
+import {
+  DEFAULT_SORT, getDefaultSortPreference, setDefaultSortPreference, sortOption,
+} from '../lib/recipeSort';
+import type { RecipeSort } from '../lib/recipeSort';
+import RecipeSortModal from '../components/RecipeSortModal';
 import { navigateToGuide } from '../navigation/navigateToGuide';
 import { SUPPORTED_LANGUAGES, setLanguage } from '../i18n';
 import type { LanguageCode } from '../i18n';
@@ -17,8 +22,16 @@ export default function SettingsScreen() {
   const navigation = useNavigation();
   const [unitSystem, setUnitSystem] = useState<UnitSystemPreference>('original');
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
+  const [defaultSort, setDefaultSort] = useState<RecipeSort>(DEFAULT_SORT);
+  const [showSortPicker, setShowSortPicker] = useState(false);
 
   useEffect(() => { getUnitSystemPreference().then(setUnitSystem); }, []);
+  useEffect(() => { getDefaultSortPreference().then(setDefaultSort); }, []);
+
+  const chooseDefaultSort = async (sort: RecipeSort) => {
+    setDefaultSort(sort);
+    await setDefaultSortPreference(sort);
+  };
 
   const chooseUnitSystem = async (pref: UnitSystemPreference) => {
     setUnitSystem(pref);
@@ -87,6 +100,12 @@ export default function SettingsScreen() {
               </TouchableOpacity>
             </View>
           </View>
+          <TouchableOpacity style={styles.prefRow} onPress={() => setShowSortPicker(true)}>
+            <Text style={styles.prefLabel}>{t('settings.defaultSort')}</Text>
+            <Text style={[styles.languageValue, styles.sortValue]} numberOfLines={1}>
+              {sortOption(defaultSort.key).icon} {t(`recipes.sort.${defaultSort.key}.${defaultSort.direction}`)} ›
+            </Text>
+          </TouchableOpacity>
           <TouchableOpacity style={styles.prefRow} onPress={() => setShowLanguagePicker(v => !v)}>
             <Text style={styles.prefLabel}>{t('settings.language')}</Text>
             <Text style={styles.languageValue}>{currentLanguageLabel} ›</Text>
@@ -126,6 +145,14 @@ export default function SettingsScreen() {
           <Row label={t('settings.version')} value={Constants.expoConfig?.version ?? '1.0.0'} />
         </View>
       </View>
+
+      <RecipeSortModal
+        visible={showSortPicker}
+        sort={defaultSort}
+        onApply={chooseDefaultSort}
+        onClose={() => setShowSortPicker(false)}
+        title={t('settings.defaultSort')}
+      />
 
       <TouchableOpacity style={styles.signOutButton} onPress={handleLogout}>
         <Text style={styles.signOutText}>{t('settings.signOut')}</Text>
@@ -185,6 +212,7 @@ const styles = StyleSheet.create({
   segmentText: { fontSize: typography.size.xs, fontWeight: typography.weight.medium, color: colors.textSecondary },
   segmentTextActive: { color: colors.textInverse },
   languageValue: { fontSize: typography.size.md, color: colors.textSecondary },
+  sortValue: { flexShrink: 1, marginLeft: spacing.md },
   languageList: { paddingBottom: spacing.sm },
   languageRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',

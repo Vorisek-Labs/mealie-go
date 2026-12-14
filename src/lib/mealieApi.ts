@@ -208,27 +208,92 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 // Multipart uploads must NOT set a Content-Type header — fetch derives the
 // multipart/form-data boundary itself from the FormData body.
-// URL import over Mealie's streaming route (v3.13.0+). The plain /create/url
-// route sends nothing back until the whole import is finished, and a video
-// URL (Instagram/TikTok/YouTube) makes the server download the audio,
-// transcribe it and run an LLM over the transcript first — easily longer than
-// the 100s a reverse proxy like Cloudflare waits for a response, which then
-// fails the request with a 524 even though Mealie is still working. The
-// stream route answers immediately and emits Server-Sent Events as it goes
-// (`progress` {message}, then `done` {slug} or `error` {message}); it's what
-// Mealie's own web UI uses.
+// Thrown when an import's connection broke before Mealie reported a result: a
+// network drop, a proxy gateway error (Cloudflare's 524 and friends), or a
+// stream that closed early. Mealie runs the import as a detached task that
+// nothing cancels, so the recipe usually still gets saved -- callers should
+// look for it (api.waitForImportedRecipe) rather than report a failure the
+// user would "fix" by importing a duplicate.
+export class ImportConnectionError extends Error {}
+
+// Mealie older than v3.23.0 has no /create/ai route. Raised when a link or
+// text was given, which the old photos-only /create/image route can't take.
+export class AiImportUnsupportedError extends Error {}
+
+const GATEWAY_STATUSES = new Set([502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527, 530]);
+
+// For the non-streaming fallback routes, which fail through request()'s
+// plain "<status>: <body>" errors instead.
+function asImportError(e: unknown): unknown {
+  if (!(e instanceof Error)) return e;
+  const status = Number(/^(\d{3}):/.exec(e.message)?.[1]);
+  if (GATEWAY_STATUSES.has(status) || e.message === 'Network request failed') {
+    return new ImportConnectionError(e.message);
+  }
+  return e;
+}
+
+export interface GroupAiSettings {
+  aiEnabled: boolean;
+  imageProviderEnabled: boolean;
+  audioProviderEnabled: boolean;
+}
+
+export interface AiImportInput {
+  url?: string;
+  content?: string;
+  images: string[];
+  translateLanguage?: string;
+}
+
+interface ImportOptions {
+  language?: string;
+  onProgress?: (message: string) => void;
+}
+
+function imageFormPart(uri: string, index: number): Blob {
+  const extension = extensionFromUri(uri);
+  return {
+    uri,
+    name: `image_${index}.${extension}`,
+    type: mimeTypeForExtension(extension),
+  } as unknown as Blob;
+}
+
+// Recipe import over Mealie's streaming routes (/create/url/stream since
+// v3.13.0, /create/ai/stream since v3.23.0). The plain routes send nothing
+// back until the whole import is finished, and a video URL
+// (Instagram/TikTok/YouTube) makes the server download the audio, transcribe
+// it and run an LLM over the transcript first -- easily longer than the 100s a
+// reverse proxy like Cloudflare waits for a response, which then fails the
+// request with a 524 even though Mealie is still working. The stream routes
+// answer immediately and emit Server-Sent Events as they go (`progress`
+// {message}, then `done` {slug} or `error` {message}); they're what Mealie's
+// own web UI uses. FastAPI also sends a `: ping` comment every 15s while a
+// step is quiet (both 0.135.1, pinned by Mealie v3.13.0, and current), so a
+// long transcription never trips a proxy's idle timeout either.
 //
 // XMLHttpRequest rather than fetch: RN's fetch can't read a response body
 // incrementally, but RN's XHR delivers partial responseText through
-// onprogress. Servers older than v3.13.0 don't have the route (404), so those
-// fall back to the plain one, which also covers the 405 redirect-downgrade
-// retry in request().
-function streamRecipeImport(
-  serverUrl: string,
-  headers: Record<string, string>,
-  body: string,
-  onProgress?: (message: string) => void,
-): Promise<{ slug: string } | { unsupported: true }> {
+// onprogress. Resolves null when the server doesn't have the route (404/405),
+// so callers can fall back to the plain one.
+async function streamRecipeImport(
+  path: string,
+  body: string | FormData,
+  options?: ImportOptions,
+): Promise<string | null> {
+  const [serverUrl, token, proxyHeaders] = await Promise.all([getServerUrl(), getToken(), getProxyHeaders()]);
+  const headers: Record<string, string> = {
+    ...headersToRecord(proxyHeaders),
+    Accept: 'text/event-stream',
+    Authorization: `Bearer ${token}`,
+  };
+  // FormData gets its multipart Content-Type (with boundary) from RN itself.
+  if (typeof body === 'string') headers['Content-Type'] = 'application/json';
+  // Mealie translates its progress messages from this.
+  if (options?.language) headers['Accept-Language'] = options.language;
+  const onProgress = options?.onProgress;
+
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     let consumed = 0;
@@ -246,7 +311,7 @@ function streamRecipeImport(
       let data: { message?: string; slug?: string } = {};
       try { data = JSON.parse(dataLines.join('\n')); } catch { return; }
       if (event === 'progress' && data.message) onProgress?.(data.message);
-      else if (event === 'done' && data.slug) settle(() => resolve({ slug: data.slug! }));
+      else if (event === 'done' && data.slug) settle(() => resolve(data.slug!));
       else if (event === 'error') settle(() => reject(new Error(data.message || 'Recipe import failed')));
     };
 
@@ -262,19 +327,22 @@ function streamRecipeImport(
 
     xhr.onprogress = drain;
     xhr.onload = () => {
-      if (xhr.status === 404 || xhr.status === 405) return settle(() => resolve({ unsupported: true }));
+      if (xhr.status === 404 || xhr.status === 405) return settle(() => resolve(null));
       if (xhr.status === 401) return settle(() => reject(new Error('UNAUTHORIZED')));
+      if (GATEWAY_STATUSES.has(xhr.status)) {
+        return settle(() => reject(new ImportConnectionError(`${xhr.status}: ${xhr.responseText}`)));
+      }
       if (xhr.status < 200 || xhr.status >= 300) {
         return settle(() => reject(new Error(`${xhr.status}: ${xhr.responseText || 'Request failed'}`)));
       }
       drain();
       // A trailing event without its closing blank line.
       if (consumed < xhr.responseText.length) handleEvent(xhr.responseText.slice(consumed));
-      settle(() => reject(new Error('The server closed the import stream without a result.')));
+      settle(() => reject(new ImportConnectionError('The server closed the import stream without a result.')));
     };
-    xhr.onerror = () => settle(() => reject(new Error('Network request failed')));
+    xhr.onerror = () => settle(() => reject(new ImportConnectionError('Network request failed')));
 
-    xhr.open('POST', `${serverUrl}/api/recipes/create/url/stream`);
+    xhr.open('POST', `${serverUrl}${path}`);
     for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
     xhr.send(body);
   });
@@ -547,19 +615,90 @@ export const api = {
   // variants) -- the old path now gets matched by the /recipes/{slug} route
   // instead (treating "create-url" as a slug), which doesn't support POST,
   // hence a 405 rather than a 404.
-  createRecipeFromUrl: async (url: string, options?: { language?: string; onProgress?: (message: string) => void }) => {
+  createRecipeFromUrl: async (url: string, options?: ImportOptions): Promise<string> => {
     const body = JSON.stringify({ url });
-    const [serverUrl, token, proxyHeaders] = await Promise.all([getServerUrl(), getToken(), getProxyHeaders()]);
-    const result = await streamRecipeImport(serverUrl, {
-      ...headersToRecord(proxyHeaders),
-      'Content-Type': 'application/json',
-      Accept: 'text/event-stream',
-      Authorization: `Bearer ${token}`,
-      // Mealie translates its progress messages from this.
-      ...(options?.language ? { 'Accept-Language': options.language } : {}),
-    }, body, options?.onProgress);
-    if ('slug' in result) return result.slug;
-    return request<string>('/api/recipes/create/url', { method: 'POST', body });
+    const slug = await streamRecipeImport('/api/recipes/create/url/stream', body, options);
+    if (slug !== null) return slug;
+    // Pre-v3.13.0 server. request() also brings the 405 redirect-downgrade retry.
+    try {
+      return await request<string>('/api/recipes/create/url', { method: 'POST', body });
+    } catch (e) {
+      throw asImportError(e);
+    }
+  },
+
+  // Mealie's unified AI import (v3.23.0+): any combination of a URL, pasted
+  // text and photos in one request. A video URL is transcribed when the
+  // group's audio provider is set up. On older servers only the deprecated
+  // photos-only /create/image route exists, so a link or text can't be sent.
+  createRecipeWithAi: async (input: AiImportInput, options?: ImportOptions): Promise<string> => {
+    const form = new FormData();
+    if (input.url) form.append('url', input.url);
+    if (input.content) form.append('content', input.content);
+    if (input.translateLanguage) form.append('translateLanguage', input.translateLanguage);
+    input.images.forEach((uri, i) => form.append('images', imageFormPart(uri, i)));
+    const slug = await streamRecipeImport('/api/recipes/create/ai/stream', form, options);
+    if (slug !== null) return slug;
+    if (input.url || input.content) throw new AiImportUnsupportedError('AI import of links or text needs Mealie v3.23.0+');
+    try {
+      return await api.createRecipeFromImages(input.images, input.translateLanguage);
+    } catch (e) {
+      throw asImportError(e);
+    }
+  },
+
+  // Recipes whose source URL is exactly `url`, newest first. Mealie stores the
+  // submitted URL as org_url on both URL and AI imports. Uses the snake_case
+  // column name, which the query filter accepts as-is.
+  findRecipesByOrgUrl: async (url: string): Promise<RecipeSummary[]> => {
+    // The query filter delimits values with double quotes and has no escape.
+    if (url.includes('"')) return [];
+    const q = new URLSearchParams({
+      perPage: '10', orderBy: 'created_at', orderDirection: 'desc', queryFilter: `org_url="${url}"`,
+    });
+    const res = await request<PaginatedResponse<RecipeSummary>>(`/api/recipes?${q.toString()}`);
+    return res.items;
+  },
+
+  getNewestRecipe: async (): Promise<RecipeSummary | null> => {
+    const res = await request<PaginatedResponse<RecipeSummary>>(
+      '/api/recipes?perPage=1&orderBy=created_at&orderDirection=desc'
+    );
+    return res.items[0] ?? null;
+  },
+
+  // null on servers that predate in-app AI provider settings (v3.19.0).
+  getGroupAiSettings: async (): Promise<GroupAiSettings | null> => {
+    const group = await request<{ aiProviderSettings?: GroupAiSettings | null }>('/api/groups/self');
+    return group.aiProviderSettings ?? null;
+  },
+
+  // After an ImportConnectionError: poll for the recipe Mealie went on to save.
+  // With a source URL it matches on that; without one (text/photos only) it
+  // takes the newest recipe not in `knownIds`, which could in principle pick up
+  // someone else's recipe created at the same moment.
+  waitForImportedRecipe: async (opts: {
+    orgUrl?: string;
+    knownIds: string[];
+    isCancelled: () => boolean;
+    timeoutMs?: number;
+    intervalMs?: number;
+  }): Promise<RecipeSummary | null> => {
+    const deadline = Date.now() + (opts.timeoutMs ?? 5 * 60_000);
+    while (Date.now() < deadline) {
+      await new Promise(r => setTimeout(r, opts.intervalMs ?? 5000));
+      if (opts.isCancelled()) return null;
+      try {
+        const candidates = opts.orgUrl
+          ? await api.findRecipesByOrgUrl(opts.orgUrl)
+          : [await api.getNewestRecipe()].filter((r): r is RecipeSummary => r !== null);
+        const found = candidates.find(r => !opts.knownIds.includes(r.id));
+        if (found) return found;
+      } catch {
+        // Still offline -- keep waiting.
+      }
+    }
+    return null;
   },
 
   createRecipe: (name: string) =>
@@ -739,14 +878,7 @@ export const api = {
   // default/unconfigured Mealie install.
   createRecipeFromImages: (imageUris: string[], translateLanguage?: string) => {
     const form = new FormData();
-    imageUris.forEach((uri, i) => {
-      const extension = extensionFromUri(uri);
-      form.append('images', {
-        uri,
-        name: `image_${i}.${extension}`,
-        type: mimeTypeForExtension(extension),
-      } as unknown as Blob);
-    });
+    imageUris.forEach((uri, i) => form.append('images', imageFormPart(uri, i)));
     const q = translateLanguage ? `?translateLanguage=${encodeURIComponent(translateLanguage)}` : '';
     return requestMultipart<string>(`/api/recipes/create/image${q}`, 'POST', form);
   },

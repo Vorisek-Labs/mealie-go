@@ -193,6 +193,9 @@ export interface Recipe extends RecipeSummary {
   recipeInstructions: RecipeInstruction[];
   notes: RecipeNote[];
   assets: RecipeAsset[];
+  // Source page Mealie saves on every URL/AI import (`org_url` server-side).
+  // Mealie's web UI shows it as the "Original URL" button on a recipe.
+  orgURL?: string | null;
   nutrition?: RecipeNutrition;
   settings?: RecipeSettings;
 }

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../lib/mealieApi';
 import { matchesCookTimeBucket, matchesPrepTimeBucket } from '../lib/timeEstimate';
 import {
-  applyClientSideSort, DEFAULT_SORT, isClientSideSort, sortQueryParams,
+  applyClientSideSort, DEFAULT_SORT, getDefaultSortPreference, isClientSideSort,
+  sortQueryParams, subscribeToDefaultSort,
 } from '../lib/recipeSort';
 import type { RecipeSort } from '../lib/recipeSort';
 import { useFavorites } from '../context/FavoritesContext';
@@ -42,6 +43,9 @@ export function useRecipes(cookbookSlug?: string) {
   const [total, setTotal] = useState(0);
   const [filters, setFilters] = useState<RecipeFilters>(EMPTY_FILTERS);
   const [sort, setSort] = useState<RecipeSort>(DEFAULT_SORT);
+  // The user's chosen default (Settings), which the sort bar compares against
+  // to decide whether the current sort is worth highlighting.
+  const [defaultSort, setDefaultSort] = useState<RecipeSort>(DEFAULT_SORT);
   const { favoriteIds } = useFavorites();
 
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -119,8 +123,32 @@ export function useRecipes(cookbookSlug?: string) {
     setLoadingMore(false);
   }, [fetchPage, hasMore, loadingMore, page]);
 
+  const applySort = useCallback(async (next: RecipeSort) => {
+    setSort(next);
+    sortRef.current = next;
+    setLoading(true);
+    setError(null);
+    await fetchPage(1, searchRef.current, true, undefined, next);
+    setLoading(false);
+  }, [fetchPage]);
+
+  // Read the saved default before the first fetch, so a list opens straight
+  // into the right order instead of fetching once by name and again after.
   useEffect(() => {
-    refresh();
+    let cancelled = false;
+    getDefaultSortPreference().then(pref => {
+      if (cancelled) return;
+      setDefaultSort(pref);
+      setSort(pref);
+      sortRef.current = pref;
+      refresh();
+    });
+    // Changing the default in Settings re-sorts lists that are already open.
+    const unsubscribe = subscribeToDefaultSort(pref => {
+      setDefaultSort(pref);
+      applySort(pref);
+    });
+    return () => { cancelled = true; unsubscribe(); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -144,15 +172,6 @@ export function useRecipes(cookbookSlug?: string) {
     setLoading(false);
   }, [fetchPage]);
 
-  const applySort = useCallback(async (next: RecipeSort) => {
-    setSort(next);
-    sortRef.current = next;
-    setLoading(true);
-    setError(null);
-    await fetchPage(1, searchRef.current, true, undefined, next);
-    setLoading(false);
-  }, [fetchPage]);
-
   // Kept out of `fetchPage` so that favouriting something re-orders the list
   // immediately, rather than only after the next fetch.
   const sortedRecipes = useMemo(
@@ -169,6 +188,6 @@ export function useRecipes(cookbookSlug?: string) {
     search, setSearch: handleSearch,
     refresh, loadMore, hasMore, total,
     filters, applyFilters, activeFilterCount,
-    sort, applySort,
+    sort, applySort, defaultSort,
   };
 }

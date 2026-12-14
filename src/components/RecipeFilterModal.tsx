@@ -170,7 +170,8 @@ function TimeBucketSection({ label, selected, onSelect }: {
 // could appear. Nobody scrolls a 3,000-chip wall anyway — they search.
 const CHIP_RENDER_CAP = 50;
 
-function ChipSection({ label, options, selected, onToggle }: {
+// Also used by RecipeEditScreen's tools picker, so it gets the same cap.
+export function ChipSection({ label, options, selected, onToggle }: {
   label: string;
   options: { value: string; name: string }[];
   selected: string[];

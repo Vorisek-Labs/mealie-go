@@ -588,6 +588,19 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
             <Text style={styles.description}>{recipe.description}</Text>
           ) : null}
 
+          {!!recipe.tools?.length && (
+            <View style={styles.toolsBox}>
+              <Text style={styles.nutritionTitle}>{t('recipeDetail.toolsTitle')}</Text>
+              <View style={styles.toolChips}>
+                {recipe.tools.map(tool => (
+                  <View key={tool.slug} style={styles.toolChip}>
+                    <Text style={styles.toolChipText}>{tool.name}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          )}
+
           {hasNutrition && recipe.nutrition && (
             <View style={styles.nutritionBox}>
               <Text style={styles.nutritionTitle}>{t('recipeDetail.nutritionTitle')}</Text>
@@ -745,6 +758,20 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
                 </TouchableOpacity>
               ))}
             </View>
+          )}
+
+          {!!recipe.orgURL && (
+            <TouchableOpacity
+              style={styles.sourceLink}
+              onPress={() => Linking.openURL(recipe.orgURL!).catch(() => {})}
+            >
+              <Text style={styles.assetIcon}>🔗</Text>
+              <View style={styles.sourceLinkText}>
+                <Text style={styles.assetsSectionTitle}>{t('recipeDetail.originalUrl')}</Text>
+                <Text style={styles.sourceLinkUrl} numberOfLines={1}>{recipe.orgURL}</Text>
+              </View>
+              <Text style={styles.assetOpen}>{t('recipeDetail.openAction')}</Text>
+            </TouchableOpacity>
           )}
 
           <View style={styles.assetsSection}>
@@ -983,6 +1010,17 @@ const styles = StyleSheet.create({
     color: colors.textDisabled, textTransform: 'uppercase', letterSpacing: 0.8,
   },
   nutritionGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  toolsBox: {
+    backgroundColor: colors.surface, borderRadius: radius.md,
+    padding: spacing.md, borderWidth: 1, borderColor: colors.border, gap: spacing.sm,
+  },
+  toolChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  toolChip: {
+    paddingHorizontal: spacing.sm + 2, paddingVertical: spacing.xs,
+    borderRadius: radius.full, backgroundColor: colors.surfaceElevated,
+    borderWidth: 1, borderColor: colors.border,
+  },
+  toolChipText: { fontSize: typography.size.sm, color: colors.textPrimary },
   ingredientToolbar: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm,
   },
@@ -1056,6 +1094,14 @@ const styles = StyleSheet.create({
   commentAuthor: { fontSize: typography.size.sm, fontWeight: typography.weight.semibold, color: colors.primary },
   commentDate: { fontSize: typography.size.xs, color: colors.textDisabled },
   commentText: { fontSize: typography.size.md, color: colors.textPrimary, lineHeight: typography.size.md * 1.5 },
+  sourceLink: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    marginTop: spacing.sm, padding: spacing.md,
+    backgroundColor: colors.surface, borderRadius: radius.md,
+    borderWidth: 1, borderColor: colors.border,
+  },
+  sourceLinkText: { flex: 1, gap: 2 },
+  sourceLinkUrl: { fontSize: typography.size.sm, color: colors.textSecondary },
   assetsSection: { gap: spacing.sm, marginTop: spacing.sm },
   assetsSectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   assetsSectionTitle: {

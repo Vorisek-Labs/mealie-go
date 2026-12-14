@@ -33,7 +33,7 @@ export default function RecipesScreen({ navigation }: Props) {
   const {
     recipes, loading, loadingMore, error, search, setSearch,
     refresh, loadMore, hasMore, total, filters, applyFilters, activeFilterCount,
-    sort, applySort,
+    sort, applySort, defaultSort,
   } = useRecipes();
 
   const { options, loading: filterLoading, ensureLoaded } = useRecipeFilterOptions();
@@ -183,6 +183,7 @@ export default function RecipesScreen({ navigation }: Props) {
       <RecipeSortBar
         sort={sort}
         onApply={applySort}
+        defaultSort={defaultSort}
         // Must be how many recipes MATCH, not how many are loaded —
         // `displayedRecipes` is only the pages paginated in so far, so using it
         // here would report "50 recipes" after one page of a 500-recipe match.

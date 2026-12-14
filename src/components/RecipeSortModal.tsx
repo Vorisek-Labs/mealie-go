@@ -11,9 +11,11 @@ interface Props {
   sort: RecipeSort;
   onApply: (sort: RecipeSort) => void;
   onClose: () => void;
+  // Settings reuses this picker to choose the default sort.
+  title?: string;
 }
 
-export default function RecipeSortModal({ visible, sort, onApply, onClose }: Props) {
+export default function RecipeSortModal({ visible, sort, onApply, onClose, title }: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
 
@@ -31,7 +33,7 @@ export default function RecipeSortModal({ visible, sort, onApply, onClose }: Pro
             flex layout has no concept of it. See CLAUDE.md. */}
         <View style={[styles.sheet, { paddingBottom: spacing.md + insets.bottom }]}>
           <View style={styles.grabber} />
-          <Text style={styles.title}>{t('recipes.sort.title')}</Text>
+          <Text style={styles.title}>{title ?? t('recipes.sort.title')}</Text>
           <Text style={styles.hint}>{t('recipes.sort.hint')}</Text>
 
           {SORT_OPTIONS.map(option => {

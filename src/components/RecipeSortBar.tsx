@@ -3,12 +3,15 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { colors, radius, spacing, typography } from '../theme';
 import RecipeSortModal from './RecipeSortModal';
-import { DEFAULT_SORT, sortOption } from '../lib/recipeSort';
+import { sameSort, sortOption } from '../lib/recipeSort';
 import type { RecipeSort } from '../lib/recipeSort';
 
 interface Props {
   sort: RecipeSort;
   onApply: (sort: RecipeSort) => void;
+  // The user's chosen default (from Settings) — only a sort that differs from
+  // it is highlighted, so the chip lights up when the list isn't in its usual order.
+  defaultSort: RecipeSort;
   // Number of recipes matching the current search/filters. `undefined` while a
   // fetch is in flight, so a stale count isn't shown next to fresh filters.
   count?: number;
@@ -18,11 +21,11 @@ interface Props {
 // already carries five 36px buttons, which is about as much as a 360dp-wide
 // phone fits, and a bare sort icon wouldn't show which order is actually
 // active. This shows the current sort and opens the picker.
-export default function RecipeSortBar({ sort, onApply, count }: Props) {
+export default function RecipeSortBar({ sort, onApply, defaultSort, count }: Props) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
 
-  const isDefault = sort.key === DEFAULT_SORT.key && sort.direction === DEFAULT_SORT.direction;
+  const isDefault = sameSort(sort, defaultSort);
 
   return (
     <View style={styles.bar}>

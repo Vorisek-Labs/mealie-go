@@ -9,10 +9,11 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { useRecipeMedia } from '../hooks/useRecipeMedia';
 import IngredientParseReviewModal, { formatIngredientPreview } from '../components/IngredientParseReviewModal';
+import { ChipSection } from '../components/RecipeFilterModal';
 import { api, recipeAssetUrl, recipeImageSource } from '../lib/mealieApi';
 import { formatTimeText } from '../lib/timeEstimate';
 import { colors, radius, spacing, typography } from '../theme';
-import type { Recipe, RecipeIngredient, RecipeTag, RecipeCategory } from '../types';
+import type { Recipe, RecipeIngredient, RecipeTag, RecipeCategory, RecipeTool } from '../types';
 import type { RecipesStackParams } from '../navigation/RootNavigator';
 
 type Props = {
@@ -77,6 +78,7 @@ export default function RecipeEditScreen({ navigation, route }: Props) {
   // correctly in Mealie's own web UI too.
   const [performTime, setPerformTime] = useState('');
   const [totalTime, setTotalTime] = useState('');
+  const [orgUrl, setOrgUrl] = useState('');
   const [ingredients, setIngredients] = useState<IngDraft[]>([]);
   const [steps, setSteps] = useState<StepDraft[]>([]);
   const [notes, setNotes] = useState<NoteDraft[]>([]);
@@ -84,6 +86,8 @@ export default function RecipeEditScreen({ navigation, route }: Props) {
   const [selectedCategories, setSelectedCategories] = useState<RecipeCategory[]>([]);
   const [availableTags, setAvailableTags] = useState<RecipeTag[]>([]);
   const [availableCategories, setAvailableCategories] = useState<RecipeCategory[]>([]);
+  const [selectedTools, setSelectedTools] = useState<RecipeTool[]>([]);
+  const [availableTools, setAvailableTools] = useState<RecipeTool[]>([]);
 
   useEffect(() => {
     api.getRecipe(slug)
@@ -95,8 +99,10 @@ export default function RecipeEditScreen({ navigation, route }: Props) {
         setPrepTime(formatTimeText(r.prepTime) ?? '');
         setPerformTime(formatTimeText(r.performTime) ?? formatTimeText(r.cookTime) ?? '');
         setTotalTime(formatTimeText(r.totalTime) ?? '');
+        setOrgUrl(r.orgURL ?? '');
         setSelectedTags(r.tags ?? []);
         setSelectedCategories(r.recipeCategory ?? []);
+        setSelectedTools(r.tools ?? []);
         setIngredients(r.recipeIngredient.map((ing, i) => {
           // Preserve real structure on load -- flattening an already-
           // structured ingredient (e.g. one created via Mealie's own web UI,
@@ -123,12 +129,14 @@ export default function RecipeEditScreen({ navigation, route }: Props) {
           title: note.title,
           text: note.text,
         })));
-        const [tagData, catData] = await Promise.all([
+        const [tagData, catData, toolData] = await Promise.all([
           api.getTags().catch(() => ({ items: [] })),
           api.getCategories().catch(() => ({ items: [] })),
+          api.getTools().catch(() => ({ items: [] })),
         ]);
         setAvailableTags(tagData.items);
         setAvailableCategories(catData.items);
+        setAvailableTools(toolData.items);
 
         // Matches Mealie's own post-import behavior (its `?parse=true` query
         // param after URL/image creation) -- offer the parse review
@@ -159,8 +167,10 @@ export default function RecipeEditScreen({ navigation, route }: Props) {
         prepTime: prepTime.trim() || undefined,
         performTime: performTime.trim() || undefined,
         totalTime: totalTime.trim() || undefined,
+        orgURL: orgUrl.trim() || null,
         tags: selectedTags,
         recipeCategory: selectedCategories,
+        tools: selectedTools,
         recipeIngredient: ingredients
           .filter(i => i.parsed || i.text.trim() || i.title?.trim())
           .map(i => ({
@@ -274,6 +284,20 @@ export default function RecipeEditScreen({ navigation, route }: Props) {
             onChangeText={setRecipeYield}
             placeholder={t('recipeEdit.servingsYieldPlaceholder')}
             placeholderTextColor={colors.textDisabled}
+          />
+        </View>
+
+        <View style={styles.field}>
+          <Text style={styles.label}>{t('recipeDetail.originalUrl')}</Text>
+          <TextInput
+            style={styles.input}
+            value={orgUrl}
+            onChangeText={setOrgUrl}
+            placeholder={t('addRecipe.urlPlaceholder')}
+            placeholderTextColor={colors.textDisabled}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
           />
         </View>
 
@@ -479,6 +503,20 @@ export default function RecipeEditScreen({ navigation, route }: Props) {
             </View>
           </>
         )}
+
+        {/* ── Tools ───────────────────────────────────────── */}
+        {/* Capped + searchable via ChipSection: a tool list that's short on one
+            server can be long on another (see CLAUDE.md, "List rendering"). */}
+        <ChipSection
+          label={t('recipeEdit.toolsLabel')}
+          options={availableTools.map(tool => ({ value: tool.slug, name: tool.name }))}
+          selected={selectedTools.map(tool => tool.slug)}
+          onToggle={toolSlug => setSelectedTools(prev => {
+            if (prev.some(sel => sel.slug === toolSlug)) return prev.filter(sel => sel.slug !== toolSlug);
+            const tool = availableTools.find(opt => opt.slug === toolSlug);
+            return tool ? [...prev, tool] : prev;
+          })}
+        />
 
         {/* ── Notes ───────────────────────────────────────── */}
         <SectionLabel title={t('recipeEdit.notesLabel')} />

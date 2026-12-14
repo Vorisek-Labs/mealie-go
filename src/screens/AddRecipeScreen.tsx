@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform,
   ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View,
@@ -6,7 +6,9 @@ import {
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as ImagePicker from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
-import { api } from '../lib/mealieApi';
+import { AiImportUnsupportedError, api, ImportConnectionError } from '../lib/mealieApi';
+import type { GroupAiSettings } from '../lib/mealieApi';
+import type { RecipeSummary } from '../types';
 import { colors, radius, spacing, typography } from '../theme';
 import type { RecipesStackParams } from '../navigation/RootNavigator';
 
@@ -14,36 +16,150 @@ type Props = {
   navigation: NativeStackNavigationProp<RecipesStackParams, 'AddRecipe'>;
 };
 
-type Mode = 'url' | 'manual' | 'image';
+type Mode = 'url' | 'ai' | 'manual';
+
+type DuplicateChoice = 'open' | 'import' | 'cancel';
+
+// Mealie's AI prompt reads "Translate the recipe below into {language}", so it
+// wants a language name rather than the app's locale code.
+const TRANSLATE_LANGUAGE_NAMES: Record<string, string> = {
+  en: 'English', zh: 'Simplified Chinese', hi: 'Hindi', es: 'Spanish', fr: 'French',
+  ar: 'Arabic', bn: 'Bengali', ru: 'Russian', pt: 'Portuguese', ur: 'Urdu', de: 'German',
+};
 
 export default function AddRecipeScreen({ navigation }: Props) {
   const { t, i18n } = useTranslation();
   const [mode, setMode] = useState<Mode>('url');
-  const [importProgress, setImportProgress] = useState('');
   const [url, setUrl] = useState('');
   const [name, setName] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [parseAfterImport, setParseAfterImport] = useState(true);
+  const [aiUrl, setAiUrl] = useState('');
+  const [aiContent, setAiContent] = useState('');
   const [images, setImages] = useState<string[]>([]);
+  const [translate, setTranslate] = useState(false);
+  const [parseAfterImport, setParseAfterImport] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [importProgress, setImportProgress] = useState('');
+  // null until loaded, or on servers too old to report it -- in which case
+  // everything is offered and the server's own error explains what's missing.
+  const [aiSettings, setAiSettings] = useState<GroupAiSettings | null>(null);
+  const unmountedRef = useRef(false);
 
-  const handleImportUrl = async () => {
-    const trimmed = url.trim();
-    if (!trimmed) { Alert.alert(t('addRecipe.enterUrlAlert')); return; }
+  useEffect(() => {
+    api.getGroupAiSettings().then(setAiSettings).catch(() => {});
+    return () => { unmountedRef.current = true; };
+  }, []);
+
+  const aiEnabled = aiSettings?.aiEnabled ?? true;
+  const imagesEnabled = aiSettings ? aiSettings.imageProviderEnabled : true;
+  const videosEnabled = !!aiSettings?.audioProviderEnabled;
+  const hasAiSource = !!(aiUrl.trim() || aiContent.trim() || images.length);
+
+  const openImported = (slug: string) => {
+    // Matches Mealie's own web app: a freshly imported recipe opens
+    // straight into the editor for review, not the read-only detail view.
+    navigation.replace('RecipeEdit', { slug, name: t('addRecipe.importedRecipeName'), autoParse: parseAfterImport });
+  };
+
+  const askAboutDuplicate = (existing: RecipeSummary) =>
+    new Promise<DuplicateChoice>(resolve => {
+      Alert.alert(
+        t('addRecipe.duplicateTitle'),
+        t('addRecipe.duplicateMsg', { name: existing.name }),
+        [
+          { text: t('common.cancel'), style: 'cancel', onPress: () => resolve('cancel') },
+          { text: t('addRecipe.importAnyway'), onPress: () => resolve('import') },
+          { text: t('addRecipe.openExisting'), onPress: () => resolve('open') },
+        ],
+        { cancelable: true, onDismiss: () => resolve('cancel') },
+      );
+    });
+
+  const showImportError = (e: unknown) => {
+    const message = e instanceof Error ? e.message : '';
+    if (e instanceof AiImportUnsupportedError) {
+      Alert.alert(t('addRecipe.importFailedTitle'), t('addRecipe.aiNeedsNewerServer'));
+    } else if (mode === 'ai' && (/not enabled/i.test(message) || /openai/i.test(message))) {
+      Alert.alert(t('addRecipe.aiUnavailableTitle'), t('addRecipe.aiUnavailableMsg'));
+    } else {
+      const fallback = mode === 'ai' ? t('addRecipe.genericAiImportError') : t('addRecipe.genericUrlImportError');
+      Alert.alert(t('addRecipe.importFailedTitle'), message || fallback);
+    }
+  };
+
+  // Shared by both import modes. Mealie finishes an import even when the
+  // connection to it drops, so a dropped connection means "look for the
+  // recipe", not "failed" -- reporting failure is how duplicates happened.
+  const runImport = async (sourceUrl: string | undefined, start: () => Promise<string>) => {
     setLoading(true);
     setImportProgress('');
+    const reset = () => { setLoading(false); setImportProgress(''); };
+
+    // What already exists, so recovery can tell the new recipe apart. Stays
+    // null if the check fails, in which case recovery is skipped, not guessed.
+    let knownIds: string[] | null = null;
     try {
-      const slug = await api.createRecipeFromUrl(trimmed, {
-        language: i18n.language,
-        onProgress: setImportProgress,
-      });
-      // Matches Mealie's own web app: a freshly imported recipe opens
-      // straight into the editor for review, not the read-only detail view.
-      navigation.replace('RecipeEdit', { slug, name: t('addRecipe.importedRecipeName'), autoParse: parseAfterImport });
-    } catch (e) {
-      Alert.alert(t('addRecipe.importFailedTitle'), e instanceof Error ? e.message : t('addRecipe.genericUrlImportError'));
-      setLoading(false);
-      setImportProgress('');
+      if (sourceUrl) {
+        const existing = await api.findRecipesByOrgUrl(sourceUrl);
+        knownIds = existing.map(r => r.id);
+        if (existing.length > 0) {
+          const choice = await askAboutDuplicate(existing[0]);
+          if (choice === 'open') {
+            navigation.replace('RecipeDetail', { slug: existing[0].slug, name: existing[0].name });
+            return;
+          }
+          if (choice === 'cancel') { reset(); return; }
+        }
+      } else {
+        const newest = await api.getNewestRecipe();
+        knownIds = newest ? [newest.id] : [];
+      }
+    } catch {
+      // A failed check never blocks the import itself.
     }
+
+    try {
+      openImported(await start());
+    } catch (e) {
+      if (unmountedRef.current) return;
+      if (!(e instanceof ImportConnectionError) || knownIds === null) {
+        showImportError(e);
+        reset();
+        return;
+      }
+      setImportProgress(t('addRecipe.connectionLostWaiting'));
+      const found = await api.waitForImportedRecipe({
+        orgUrl: sourceUrl,
+        knownIds,
+        isCancelled: () => unmountedRef.current,
+      });
+      if (unmountedRef.current) return;
+      if (found) { openImported(found.slug); return; }
+      Alert.alert(t('addRecipe.importFailedTitle'), t('addRecipe.connectionLostGaveUp'));
+      reset();
+    }
+  };
+
+  const handleImportUrl = () => {
+    const trimmed = url.trim();
+    if (!trimmed) { Alert.alert(t('addRecipe.enterUrlAlert')); return; }
+    runImport(trimmed, () => api.createRecipeFromUrl(trimmed, {
+      language: i18n.language,
+      onProgress: setImportProgress,
+    }));
+  };
+
+  const handleCreateWithAi = () => {
+    if (!hasAiSource) { Alert.alert(t('addRecipe.aiNeedsSource')); return; }
+    const sourceUrl = aiUrl.trim() || undefined;
+    runImport(sourceUrl, () => api.createRecipeWithAi(
+      {
+        url: sourceUrl,
+        content: aiContent.trim() || undefined,
+        images,
+        translateLanguage: translate ? (TRANSLATE_LANGUAGE_NAMES[i18n.language] ?? i18n.language) : undefined,
+      },
+      { language: i18n.language, onProgress: setImportProgress },
+    ));
   };
 
   const handleCreateManual = async () => {
@@ -87,22 +203,15 @@ export default function AddRecipeScreen({ navigation }: Props) {
 
   const removeImage = (uri: string) => setImages(prev => prev.filter(u => u !== uri));
 
-  const handleCreateFromImages = async () => {
-    if (images.length === 0) { Alert.alert(t('addRecipe.addPhotoAlert')); return; }
-    setLoading(true);
-    try {
-      const slug = await api.createRecipeFromImages(images);
-      navigation.replace('RecipeEdit', { slug, name: t('addRecipe.importedRecipeName'), autoParse: parseAfterImport });
-    } catch (e) {
-      const message = e instanceof Error ? e.message : '';
-      if (/not enabled/i.test(message) || /openai/i.test(message)) {
-        Alert.alert(t('addRecipe.aiNotAvailableTitle'), t('addRecipe.aiNotAvailableMsg'));
-      } else {
-        Alert.alert(t('addRecipe.importFailedTitle'), message || t('addRecipe.genericImageImportError'));
-      }
-      setLoading(false);
-    }
-  };
+  const modes: { key: Mode; label: string }[] = [
+    { key: 'url', label: t('addRecipe.modeUrl') },
+    { key: 'ai', label: t('addRecipe.modeAi') },
+    { key: 'manual', label: t('addRecipe.modeManual') },
+  ];
+
+  const progressLine = loading && !!importProgress && (
+    <Text style={styles.progressText}>{importProgress}</Text>
+  );
 
   return (
     <KeyboardAvoidingView
@@ -119,30 +228,18 @@ export default function AddRecipeScreen({ navigation }: Props) {
         </View>
 
         <View style={styles.modeToggle}>
-          <TouchableOpacity
-            style={[styles.modeButton, mode === 'url' && styles.modeButtonActive]}
-            onPress={() => setMode('url')}
-          >
-            <Text style={[styles.modeButtonText, mode === 'url' && styles.modeButtonTextActive]}>
-              {t('addRecipe.modeUrl')}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.modeButton, mode === 'image' && styles.modeButtonActive]}
-            onPress={() => setMode('image')}
-          >
-            <Text style={[styles.modeButtonText, mode === 'image' && styles.modeButtonTextActive]}>
-              {t('addRecipe.modeImage')}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.modeButton, mode === 'manual' && styles.modeButtonActive]}
-            onPress={() => setMode('manual')}
-          >
-            <Text style={[styles.modeButtonText, mode === 'manual' && styles.modeButtonTextActive]}>
-              {t('addRecipe.modeManual')}
-            </Text>
-          </TouchableOpacity>
+          {modes.map(m => (
+            <TouchableOpacity
+              key={m.key}
+              style={[styles.modeButton, mode === m.key && styles.modeButtonActive]}
+              onPress={() => setMode(m.key)}
+              disabled={loading}
+            >
+              <Text style={[styles.modeButtonText, mode === m.key && styles.modeButtonTextActive]}>
+                {m.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
         </View>
 
         {mode === 'url' && (
@@ -159,9 +256,10 @@ export default function AddRecipeScreen({ navigation }: Props) {
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="url"
+              editable={!loading}
               autoFocus
             />
-            <ParseToggle value={parseAfterImport} onChange={setParseAfterImport} />
+            <ToggleRow label={t('addRecipe.parseAfterImport')} value={parseAfterImport} onChange={setParseAfterImport} />
             <TouchableOpacity
               style={[styles.button, loading && styles.buttonDisabled]}
               onPress={handleImportUrl}
@@ -172,52 +270,98 @@ export default function AddRecipeScreen({ navigation }: Props) {
                 : <Text style={styles.buttonText}>{t('addRecipe.importButton')}</Text>
               }
             </TouchableOpacity>
-            {loading && !!importProgress && (
-              <Text style={styles.progressText}>{importProgress}</Text>
-            )}
+            {progressLine}
           </View>
         )}
 
-        {mode === 'image' && (
+        {mode === 'ai' && (
           <View style={styles.form}>
             <Text style={styles.hint}>
-              {t('addRecipe.imageHint')}
+              {t('addRecipe.aiHint')}
             </Text>
 
-            {images.length > 0 && (
-              <View style={styles.thumbRow}>
-                {images.map(uri => (
-                  <View key={uri} style={styles.thumbWrap}>
-                    <Image source={{ uri }} style={styles.thumb} />
-                    <TouchableOpacity style={styles.thumbRemove} onPress={() => removeImage(uri)}>
-                      <Text style={styles.thumbRemoveText}>✕</Text>
-                    </TouchableOpacity>
-                  </View>
-                ))}
-              </View>
+            {!aiEnabled ? (
+              <Text style={styles.notice}>{t('addRecipe.aiUnavailableMsg')}</Text>
+            ) : (
+              <>
+                <View style={styles.field}>
+                  <Text style={styles.fieldLabel}>{t('addRecipe.aiUrlLabel')}</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder={t('addRecipe.urlPlaceholder')}
+                    placeholderTextColor={colors.textDisabled}
+                    value={aiUrl}
+                    onChangeText={setAiUrl}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="url"
+                    editable={!loading}
+                  />
+                  {videosEnabled && <Text style={styles.hint}>{t('addRecipe.aiVideoHint')}</Text>}
+                </View>
+
+                <View style={styles.field}>
+                  <Text style={styles.fieldLabel}>{t('addRecipe.aiContentLabel')}</Text>
+                  <TextInput
+                    style={[styles.input, styles.multilineInput]}
+                    placeholder={t('addRecipe.aiContentPlaceholder')}
+                    placeholderTextColor={colors.textDisabled}
+                    value={aiContent}
+                    onChangeText={setAiContent}
+                    multiline
+                    textAlignVertical="top"
+                    editable={!loading}
+                  />
+                </View>
+
+                <View style={styles.field}>
+                  <Text style={styles.fieldLabel}>{t('addRecipe.aiPhotosLabel')}</Text>
+                  {imagesEnabled ? (
+                    <>
+                      {images.length > 0 && (
+                        <View style={styles.thumbRow}>
+                          {images.map(uri => (
+                            <View key={uri} style={styles.thumbWrap}>
+                              <Image source={{ uri }} style={styles.thumb} />
+                              <TouchableOpacity style={styles.thumbRemove} onPress={() => removeImage(uri)} disabled={loading}>
+                                <Text style={styles.thumbRemoveText}>✕</Text>
+                              </TouchableOpacity>
+                            </View>
+                          ))}
+                        </View>
+                      )}
+                      <View style={styles.imageBtnRow}>
+                        <TouchableOpacity style={styles.imageBtn} onPress={addImageFromCamera} disabled={loading}>
+                          <Text style={styles.imageBtnText}>{t('addRecipe.takePhoto')}</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity style={styles.imageBtn} onPress={addImagesFromLibrary} disabled={loading}>
+                          <Text style={styles.imageBtnText}>{t('addRecipe.choosePhotos')}</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </>
+                  ) : (
+                    <Text style={styles.notice}>{t('addRecipe.aiImagesDisabled')}</Text>
+                  )}
+                </View>
+
+                <View>
+                  <ToggleRow label={t('addRecipe.translateToggle')} value={translate} onChange={setTranslate} />
+                  <ToggleRow label={t('addRecipe.parseAfterImport')} value={parseAfterImport} onChange={setParseAfterImport} />
+                </View>
+
+                <TouchableOpacity
+                  style={[styles.button, (loading || !hasAiSource) && styles.buttonDisabled]}
+                  onPress={handleCreateWithAi}
+                  disabled={loading || !hasAiSource}
+                >
+                  {loading
+                    ? <ActivityIndicator color={colors.textInverse} />
+                    : <Text style={styles.buttonText}>{t('addRecipe.aiCreateButton')}</Text>
+                  }
+                </TouchableOpacity>
+                {progressLine}
+              </>
             )}
-
-            <View style={styles.imageBtnRow}>
-              <TouchableOpacity style={styles.imageBtn} onPress={addImageFromCamera}>
-                <Text style={styles.imageBtnText}>{t('addRecipe.takePhoto')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.imageBtn} onPress={addImagesFromLibrary}>
-                <Text style={styles.imageBtnText}>{t('addRecipe.choosePhotos')}</Text>
-              </TouchableOpacity>
-            </View>
-
-            <ParseToggle value={parseAfterImport} onChange={setParseAfterImport} />
-
-            <TouchableOpacity
-              style={[styles.button, (loading || images.length === 0) && styles.buttonDisabled]}
-              onPress={handleCreateFromImages}
-              disabled={loading || images.length === 0}
-            >
-              {loading
-                ? <ActivityIndicator color={colors.textInverse} />
-                : <Text style={styles.buttonText}>{t('addRecipe.createButton')}</Text>
-              }
-            </TouchableOpacity>
           </View>
         )}
 
@@ -251,11 +395,10 @@ export default function AddRecipeScreen({ navigation }: Props) {
   );
 }
 
-function ParseToggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
-  const { t } = useTranslation();
+function ToggleRow({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   return (
     <TouchableOpacity style={styles.parseRow} onPress={() => onChange(!value)} activeOpacity={0.7}>
-      <Text style={styles.parseLabel}>{t('addRecipe.parseAfterImport')}</Text>
+      <Text style={styles.parseLabel}>{label}</Text>
       <Switch
         value={value}
         onValueChange={onChange}
@@ -326,10 +469,28 @@ const styles = StyleSheet.create({
   form: {
     gap: spacing.md,
   },
+  field: {
+    gap: spacing.xs,
+  },
+  fieldLabel: {
+    fontSize: typography.size.sm,
+    fontWeight: typography.weight.medium,
+    color: colors.textPrimary,
+  },
   hint: {
     fontSize: typography.size.sm,
     color: colors.textSecondary,
     lineHeight: typography.size.sm * 1.6,
+  },
+  notice: {
+    fontSize: typography.size.sm,
+    color: colors.textSecondary,
+    lineHeight: typography.size.sm * 1.6,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: spacing.md,
   },
   input: {
     backgroundColor: colors.surface,
@@ -340,6 +501,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     fontSize: typography.size.md,
     color: colors.textPrimary,
+  },
+  multilineInput: {
+    minHeight: 120,
   },
   button: {
     backgroundColor: colors.primary,
@@ -362,6 +526,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   parseLabel: {
+    flex: 1,
     fontSize: typography.size.md,
     color: colors.textPrimary,
   },

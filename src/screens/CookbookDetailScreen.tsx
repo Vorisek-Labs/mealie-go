@@ -29,7 +29,7 @@ export default function CookbookDetailScreen({ navigation, route }: Props) {
   const {
     recipes, loading, loadingMore, error, search, setSearch,
     refresh, loadMore, hasMore, total, filters, applyFilters, activeFilterCount,
-    sort, applySort,
+    sort, applySort, defaultSort,
   } = useRecipes(slug);
   const { options, loading: filterLoading, ensureLoaded } = useRecipeFilterOptions();
   const [showFilter, setShowFilter] = useState(false);
@@ -117,7 +117,7 @@ export default function CookbookDetailScreen({ navigation, route }: Props) {
         )}
       </View>
 
-      <RecipeSortBar sort={sort} onApply={applySort} count={loading ? undefined : total} />
+      <RecipeSortBar sort={sort} onApply={applySort} defaultSort={defaultSort} count={loading ? undefined : total} />
 
       <ActiveFilterChips filters={filters} options={options} onRemove={removeFilter} />
 
