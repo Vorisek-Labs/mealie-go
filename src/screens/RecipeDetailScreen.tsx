@@ -760,10 +760,13 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
             </View>
           )}
 
-          {!!recipe.orgURL && (
+          {/* http(s) only: orgURL is editable by anyone in the group and
+              filled in by scrapers, and Linking.openURL would otherwise hand
+              any scheme (intent:, tel:, other apps' deep links) to the OS. */}
+          {!!recipe.orgURL && /^https?:\/\//i.test(recipe.orgURL.trim()) && (
             <TouchableOpacity
               style={styles.sourceLink}
-              onPress={() => Linking.openURL(recipe.orgURL!).catch(() => {})}
+              onPress={() => Linking.openURL(recipe.orgURL!.trim()).catch(() => {})}
             >
               <Text style={styles.assetIcon}>🔗</Text>
               <View style={styles.sourceLinkText}>
