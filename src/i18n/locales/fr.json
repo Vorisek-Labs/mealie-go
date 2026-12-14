@@ -471,7 +471,9 @@
     "oidcNotCompletedMsg": "Le navigateur s'est fermé avant la fin de la connexion. Si votre fournisseur d'identité a affiché une erreur concernant l'URI de redirection, l'administrateur du serveur doit ajouter cette URI de redirection au client OIDC de Mealie :\n\n{{uri}}\n\nVous pouvez aussi vous connecter dans l'application.",
     "oidcUseInApp": "Se connecter dans l'application",
     "oidcExchangeFailedMsg": "Votre fournisseur d'identité vous a connecté, mais le serveur Mealie a refusé la connexion.",
-    "oidcRedirectHint": "Le SSO s'ouvre dans votre navigateur. Administrateurs : ajoutez {{uri}} comme URI de redirection du client OIDC de Mealie."
+    "oidcRedirectHint": "Le SSO s'ouvre dans votre navigateur. Administrateurs : ajoutez {{uri}} comme URI de redirection du client OIDC de Mealie.",
+    "usePasswordInstead": "Utiliser un mot de passe",
+    "orPassword": "ou connectez-vous avec un mot de passe"
   },
   "oidc": {
     "title": "Se connecter avec {{provider}}",

@@ -196,6 +196,14 @@ export default function OidcLoginModal({ serverUrl, proxyHeaders, providerName, 
             onLoadEnd={handleLoadEnd}
             injectedJavaScript={buildPollScript(serverUrl, expectedOrigin)}
             sharedCookiesEnabled
+            // Starts every in-app sign-in from an empty cookie store (on
+            // Android this clears the app's CookieManager when the WebView
+            // is created). Without it, a Mealie session cookie from an
+            // earlier sign-in survives the app's own sign-out, and the next
+            // tap on SSO silently signs back in as that previous user --
+            // found testing v1.9.1. The app itself authenticates with bearer
+            // tokens, never cookies, so nothing else loses anything.
+            incognito
             startInLoadingState
           />
           {loading && (

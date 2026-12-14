@@ -463,7 +463,9 @@
     "oidcNotCompletedMsg": "浏览器在登录完成前已关闭。如果你的身份提供商显示了有关重定向 URI 的错误，服务器管理员需要将此重定向 URI 添加到 Mealie 的 OIDC 客户端：\n\n{{uri}}\n\n你也可以改为在应用内登录。",
     "oidcUseInApp": "在应用内登录",
     "oidcExchangeFailedMsg": "身份提供商已完成登录，但 Mealie 服务器拒绝了此次登录。",
-    "oidcRedirectHint": "SSO 将在浏览器中打开。服务器管理员：请将 {{uri}} 添加为 Mealie OIDC 客户端的重定向 URI。"
+    "oidcRedirectHint": "SSO 将在浏览器中打开。服务器管理员：请将 {{uri}} 添加为 Mealie OIDC 客户端的重定向 URI。",
+    "usePasswordInstead": "改用密码登录",
+    "orPassword": "或使用密码登录"
   },
   "oidc": {
     "title": "使用 {{provider}} 登录",

@@ -504,8 +504,33 @@ empty filter string, same as the "no filter" default.
   (`REFRESH_FETCH_JS` in `OidcLoginModal.tsx`). Cookie auth on POST refresh confirmed in v3.33.0
   source (`get_auth_token` cookie fallback, no CSRF check). Since v3.29-ish the server sets the
   session cookie itself again via `Set-Cookie` (non-httpOnly), but the probe doesn't care either way.
-- **Still not verified against a live OIDC server** — no IdP to test with. If reported broken, ask
-  for: Mealie version, provider, whether the redirect URI was registered, and the diagnostic line.
+- **Connect screen layout (v1.9.1)**, driven by `/api/app/about` (checked on URL blur, on picking
+  a saved server, and 600ms after proxy headers change; stale answers are dropped via a request
+  counter):
+  - SSO on: the "Log in with {provider}" button is the **primary** (filled) action at the top; the
+    password form follows under "or sign in with a password", with Connect in outline style.
+  - SSO on + `oidcRedirect` (Mealie's `OIDC_AUTO_REDIRECT`): the password form is collapsed behind
+    "Use a password instead". Never auto-launches the browser.
+  - `allowPasswordLogin: false`: SSO button only, plus "This server requires SSO sign-in".
+  - Unknown/unreachable: plain password form, as always.
+  - Servers signed into via SSO are remembered (`getSsoServers`/`addSsoServer`, AsyncStorage,
+    URLs only) and listed in the saved-server dropdown; picking one doesn't pop the keyboard.
+    There's no UI to remove an entry from that dropdown (same as saved accounts).
+- **`OidcLoginModal` uses `incognito`** (clears Android's CookieManager when the WebView opens).
+  Found testing: without it, Mealie's session cookie survived the app's sign-out, and the next SSO
+  tap silently signed back in as the previous user. RN's fetch shares that cookie jar, which is
+  harmless since the app authenticates with bearer tokens only.
+- **Tested on-device 2026-12-14 against a mock Mealie + mock IdP** (a Python script served to the
+  phone over `adb reverse tcp:8765 tcp:8765`, server URL `http://localhost:8765`), all passing:
+  - current server: native flow end to end (Custom Tab opened; PKCE S256, nonce and redirect URI
+    verified server-side), then an immediate POST refresh;
+  - redirect URI not registered: the provider's error page, then the "not completed" alert, then
+    in-app sign-in with POST refresh via the session cookie;
+  - old server (v3.20-like): straight to the WebView; probe POST 405 then GET; and the app's own
+    refresh POST 405 then GET;
+  - auto-redirect and SSO-only layouts.
+  Not tested against a real IdP or a real Mealie OIDC setup. If reported broken, ask for: Mealie
+  version, provider, whether the redirect URI was registered, and the diagnostic line.
 
 Added 2026-07-18 after user feedback ("no SSO support?") plus a related finding: `allowPasswordLogin`
 can be `false` for a server configured SSO-only, which before this fix meant the app simply couldn't
@@ -1376,10 +1401,20 @@ At the end of every session, commit all changes AND update the Current Build Sta
     user closes it, and the alert offers in-app sign-in. One extra step, not a dead end.
   - v1.9.0's own code: AI import falls back or reports "unsupported" on pre-v3.23 servers; URL import
     falls back to the plain route on pre-v3.13.
-- `npx tsc --noEmit` clean. Prebuild was needed (new native modules + `scheme`); the intent filter
-  for the scheme is in the generated manifest. **No device connected — not run on-device, and the
-  two new native modules haven't been exercised under R8.** To verify: SSO button opens Custom
-  Tabs, `expo-crypto` doesn't throw, and a password session survives past 24h.
+- Ken asked how users actually reach SSO, which led to a Connect screen rework: SSO first when the
+  server has it, honouring `oidcRedirect`, re-checking after proxy headers change, and remembering
+  SSO servers. Details in SSO / OIDC login above.
+- **Device-tested on `R5CN20KJXDL`**: upgraded in place from the sideloaded v1.9.0 with no data loss;
+  Ken's server (v3.32.0, 2,407 recipes) works with password login. Every SSO path was tested
+  against a mock server (see SSO section). That testing found and fixed two bugs: a GET refresh on
+  v3.25+ returns 200 HTML (so only a JSON `access_token` counts now), and the WebView reused a
+  stale session cookie after sign-out (`incognito`). `expo-crypto`/`expo-web-browser` confirmed
+  working under R8.
+- **Not yet observed**: a real background refresh against Ken's server. It only fires past the
+  token's halfway point, 24h after sign-in with his `tokenTime: 48`. Look for it next session; a
+  session that's still alive after 48h is the proof.
+- Test leftover on Ken's phone: `http://localhost:8765` sits in the saved-server dropdown, and
+  there's no UI to remove it.
 
 **Session — 2026-09-14**
 

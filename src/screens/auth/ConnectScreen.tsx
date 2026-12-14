@@ -9,6 +9,7 @@ import {
   api, login, saveServerUrl, saveToken, saveAccount, removeAccount, getSavedAccounts,
   saveProxyHeaders, getSavedProxyHeadersForServer, saveProxyHeadersForServer, removeSavedProxyHeadersForServer,
   getAppInfo, isOldMealieVersion, getNativeOidcConfig, OIDC_NATIVE_REDIRECT_URI,
+  getSsoServers, addSsoServer,
 } from '../../lib/mealieApi';
 import { signInWithNativeOidc } from '../../lib/nativeOidc';
 import type { SavedAccount, ProxyHeader, AppInfo } from '../../lib/mealieApi';
@@ -35,6 +36,13 @@ export default function ConnectScreen() {
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
   const [showOidcModal, setShowOidcModal] = useState(false);
   const [nativeOidcAvailable, setNativeOidcAvailable] = useState(false);
+  // Only used when the admin set OIDC_AUTO_REDIRECT: the password fields
+  // start collapsed behind a link, and this opens them.
+  const [showPasswordAnyway, setShowPasswordAnyway] = useState(false);
+  const [ssoServers, setSsoServers] = useState<string[]>([]);
+  // checkAppInfo runs on URL blur, server pick and proxy-header edits; only
+  // the latest call's answer may land.
+  const appInfoRequestRef = useRef(0);
   const [showApiTokenSection, setShowApiTokenSection] = useState(false);
   const [apiToken, setApiToken] = useState('');
   const usernameRef = useRef<TextInput>(null);
@@ -42,6 +50,7 @@ export default function ConnectScreen() {
 
   useEffect(() => {
     getSavedAccounts().then(setSavedAccounts);
+    getSsoServers().then(setSsoServers);
   }, []);
 
   const usernameOptions = savedAccounts
@@ -53,23 +62,39 @@ export default function ConnectScreen() {
   // unreachable server, or an older Mealie version without this route, so
   // this never blocks the login path that already worked before it existed.
   const checkAppInfo = async (url: string) => {
+    const requestId = ++appInfoRequestRef.current;
     const trimmed = url.trim().replace(/\/$/, '');
     if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
       setAppInfo(null);
+      setNativeOidcAvailable(false);
       return;
     }
     const active = proxyHeaders.filter(h => h.name.trim());
     const info = await getAppInfo(trimmed, active);
-    setAppInfo(info);
     // Only servers with Mealie's native OIDC routes (v3.23.0+) use the app
     // redirect URI, so the admin hint is shown for those alone. Older
     // servers keep the in-app WebView sign-in exactly as before.
-    setNativeOidcAvailable(info?.enableOidc ? (await getNativeOidcConfig(trimmed, active)) !== null : false);
+    const native = info?.enableOidc ? (await getNativeOidcConfig(trimmed, active)) !== null : false;
+    if (requestId !== appInfoRequestRef.current) return;
+    setAppInfo(info);
+    setNativeOidcAvailable(native);
   };
+
+  // A proxy that gates the whole server also blocks /api/app/about, so a
+  // check made before the header was entered came back empty and hid the
+  // SSO button. Re-check once the headers settle.
+  const proxyHeadersKey = JSON.stringify(proxyHeaders);
+  useEffect(() => {
+    if (!serverUrl.trim()) return;
+    const timer = setTimeout(() => { checkAppInfo(serverUrl); }, 600);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [proxyHeadersKey]);
 
   const selectServer = (url: string) => {
     setServerUrl(url);
     setShowServerDrop(false);
+    setShowPasswordAnyway(false);
     const matches = savedAccounts.filter(a => a.serverUrl === url);
     if (matches.length === 1) {
       setUsername(matches[0].username);
@@ -77,8 +102,15 @@ export default function ConnectScreen() {
     } else {
       setUsername('');
       setPassword('');
+      // A server remembered from an SSO sign-in has no account to fill in;
+      // popping the keyboard open there would just get in the way.
+      if (matches.length === 0 && ssoServers.includes(url)) return checkAppInfoAndHeaders(url);
       setTimeout(() => usernameRef.current?.focus(), 100);
     }
+    checkAppInfoAndHeaders(url);
+  };
+
+  function checkAppInfoAndHeaders(url: string) {
     getSavedProxyHeadersForServer(url).then(saved => {
       if (saved.length > 0) {
         setProxyHeaders(saved);
@@ -87,7 +119,7 @@ export default function ConnectScreen() {
       }
     });
     checkAppInfo(url);
-  };
+  }
 
   const addProxyHeader = () => setProxyHeaders(hs => [...hs, { name: '', value: '' }]);
 
@@ -166,7 +198,7 @@ export default function ConnectScreen() {
   // still need to be persisted the same way. Shared by the OIDC WebView
   // flow and the pasted-API-token flow: both end the same way, with a
   // bearer token that api.getSelf() validates.
-  const completeTokenSignIn = async (token: string) => {
+  const completeTokenSignIn = async (token: string, viaSso = false) => {
     setShowOidcModal(false);
     const url = serverUrl.trim().replace(/\/$/, '');
     const activeProxyHeaders = proxyHeaders.filter(h => h.name.trim());
@@ -180,6 +212,9 @@ export default function ConnectScreen() {
       } else {
         await removeSavedProxyHeadersForServer(url);
       }
+      // So the server shows up in the dropdown next time -- SSO leaves no
+      // saved account behind for it to come from.
+      if (viaSso) await addSsoServer(url).catch(() => {});
       await signIn(url, token, profile);
     } catch (e) {
       Alert.alert(t('connect.connectionFailedTitle'), e instanceof Error ? e.message : t('connect.genericSignInError'));
@@ -214,7 +249,7 @@ export default function ConnectScreen() {
     try {
       const result = await signInWithNativeOidc(url, activeProxyHeaders, config);
       if (result.type === 'token') {
-        await completeTokenSignIn(result.token);
+        await completeTokenSignIn(result.token, true);
       } else {
         Alert.alert(
           result.type === 'cancelled' ? t('connect.oidcNotCompletedTitle') : t('connect.connectionFailedTitle'),
@@ -250,7 +285,14 @@ export default function ConnectScreen() {
     completeTokenSignIn(tok);
   };
 
-  const uniqueServers = [...new Set(savedAccounts.map(a => a.serverUrl))];
+  const uniqueServers = [...new Set([...savedAccounts.map(a => a.serverUrl), ...ssoServers])];
+
+  // What the sign-in area shows, from what the server reported. Unknown or
+  // unreachable (appInfo null) keeps today's password form.
+  const ssoEnabled = appInfo?.enableOidc === true;
+  const passwordAllowed = appInfo?.allowPasswordLogin !== false;
+  const passwordCollapsed = ssoEnabled && passwordAllowed && appInfo?.oidcRedirect === true && !showPasswordAnyway;
+  const showPasswordForm = passwordAllowed && !passwordCollapsed;
 
   return (
     <KeyboardAvoidingView
@@ -278,7 +320,7 @@ export default function ConnectScreen() {
                 placeholder={t('connect.serverUrlPlaceholder')}
                 placeholderTextColor={colors.textDisabled}
                 value={serverUrl}
-                onChangeText={v => { setServerUrl(v); setShowServerDrop(false); setAppInfo(null); }}
+                onChangeText={v => { setServerUrl(v); setShowServerDrop(false); setAppInfo(null); setShowPasswordAnyway(false); }}
                 onFocus={() => setShowServerDrop(uniqueServers.length > 0)}
                 onBlur={() => checkAppInfo(serverUrl)}
                 autoCapitalize="none"
@@ -318,10 +360,38 @@ export default function ConnectScreen() {
             </Text>
           )}
 
+          {/* SSO first when the server has it: someone who signs in with
+              SSO has no password to type, so the button they need shouldn't
+              sit below fields they can't fill in. */}
+          {ssoEnabled && (
+            <>
+              <TouchableOpacity
+                style={[styles.button, loading && styles.buttonDisabled]}
+                onPress={handleOidcPress}
+                disabled={loading}
+              >
+                <Text style={styles.buttonText}>{t('connect.oidcButton', { provider: appInfo?.oidcProviderName || 'SSO' })}</Text>
+              </TouchableOpacity>
+              {nativeOidcAvailable && (
+                <Text style={styles.proxyHint} selectable>
+                  {t('connect.oidcRedirectHint', { uri: OIDC_NATIVE_REDIRECT_URI })}
+                </Text>
+              )}
+              {passwordCollapsed ? (
+                <TouchableOpacity style={styles.proxyToggleRow} onPress={() => setShowPasswordAnyway(true)} activeOpacity={0.7}>
+                  <Text style={styles.proxyToggleText}>{t('connect.usePasswordInstead')}</Text>
+                </TouchableOpacity>
+              ) : passwordAllowed ? (
+                <Text style={styles.orDivider}>{t('connect.orPassword')}</Text>
+              ) : null}
+            </>
+          )}
+
           {/* Username / Password -- hidden only once we've confirmed the
-              server disallows password login; unknown/unreachable fails
-              open to showing them, same as before this check existed. */}
-          {appInfo?.allowPasswordLogin !== false && (
+              server disallows password login (or collapsed behind a link
+              when the admin turned on SSO auto-redirect); unknown or
+              unreachable fails open to showing them, same as before. */}
+          {showPasswordForm && (
             <>
               <View style={styles.field}>
                 <Text style={styles.label}>{t('connect.usernameLabel')}</Text>
@@ -380,21 +450,6 @@ export default function ConnectScreen() {
                 />
               </View>
             </>
-          )}
-
-          {appInfo?.enableOidc && (
-            <TouchableOpacity
-              style={[styles.oidcButton, loading && styles.buttonDisabled]}
-              onPress={handleOidcPress}
-              disabled={loading}
-            >
-              <Text style={styles.oidcButtonText}>{t('connect.oidcButton', { provider: appInfo.oidcProviderName || 'SSO' })}</Text>
-            </TouchableOpacity>
-          )}
-          {appInfo?.enableOidc && nativeOidcAvailable && (
-            <Text style={styles.proxyHint} selectable>
-              {t('connect.oidcRedirectHint', { uri: OIDC_NATIVE_REDIRECT_URI })}
-            </Text>
           )}
 
           <TouchableOpacity
@@ -492,7 +547,7 @@ export default function ConnectScreen() {
             </View>
           )}
 
-          {appInfo?.allowPasswordLogin !== false && (
+          {showPasswordForm && (
             <>
               <TouchableOpacity
                 style={styles.rememberRow}
@@ -509,24 +564,24 @@ export default function ConnectScreen() {
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.button, loading && styles.buttonDisabled]}
+                style={[ssoEnabled ? [styles.oidcButton, { marginTop: spacing.sm }] : styles.button, loading && styles.buttonDisabled]}
                 onPress={handleConnect}
                 disabled={loading}
               >
                 {loading
-                  ? <ActivityIndicator color={colors.textInverse} />
-                  : <Text style={styles.buttonText}>{t('connect.connectButton')}</Text>
+                  ? <ActivityIndicator color={ssoEnabled ? colors.primary : colors.textInverse} />
+                  : <Text style={ssoEnabled ? styles.oidcButtonText : styles.buttonText}>{t('connect.connectButton')}</Text>
                 }
               </TouchableOpacity>
             </>
           )}
         </View>
 
-        {appInfo?.allowPasswordLogin !== false ? (
+        {showPasswordForm ? (
           <Text style={styles.hint}>
             {remember ? t('connect.rememberedHint') : t('connect.notRememberedHint')}
           </Text>
-        ) : appInfo?.enableOidc ? (
+        ) : !passwordAllowed && ssoEnabled ? (
           <Text style={styles.hint}>{t('connect.oidcRequiredHint')}</Text>
         ) : null}
       </ScrollView>
@@ -536,7 +591,7 @@ export default function ConnectScreen() {
           serverUrl={serverUrl.trim().replace(/\/$/, '')}
           proxyHeaders={proxyHeaders.filter(h => h.name.trim())}
           providerName={appInfo?.oidcProviderName || 'SSO'}
-          onSuccess={completeTokenSignIn}
+          onSuccess={tok => completeTokenSignIn(tok, true)}
           onCancel={() => setShowOidcModal(false)}
         />
       )}
@@ -718,6 +773,10 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md + 2,
     alignItems: 'center',
     marginTop: spacing.sm,
+  },
+  orDivider: {
+    textAlign: 'center', color: colors.textSecondary, fontSize: typography.size.sm,
+    marginTop: spacing.md, marginBottom: spacing.xs,
   },
   oidcButton: {
     backgroundColor: colors.surface,

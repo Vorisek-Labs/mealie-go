@@ -471,7 +471,9 @@
     "oidcNotCompletedMsg": "El navegador se cerró antes de terminar el inicio de sesión. Si tu proveedor de identidad mostró un error sobre la URI de redirección, el administrador del servidor debe añadir esta URI de redirección al cliente OIDC de Mealie:\n\n{{uri}}\n\nTambién puedes iniciar sesión dentro de la app.",
     "oidcUseInApp": "Iniciar sesión en la app",
     "oidcExchangeFailedMsg": "Tu proveedor de identidad te autenticó, pero el servidor de Mealie rechazó el inicio de sesión.",
-    "oidcRedirectHint": "El SSO se abre en tu navegador. Administradores: añadan {{uri}} como URI de redirección en el cliente OIDC de Mealie."
+    "oidcRedirectHint": "El SSO se abre en tu navegador. Administradores: añadan {{uri}} como URI de redirección en el cliente OIDC de Mealie.",
+    "usePasswordInstead": "Usar una contraseña",
+    "orPassword": "o inicia sesión con contraseña"
   },
   "oidc": {
     "title": "Iniciar sesión con {{provider}}",

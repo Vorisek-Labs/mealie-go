@@ -136,6 +136,29 @@ export async function removeAccount(serverUrl: string, username: string): Promis
   await SecureStore.setItemAsync(SAVED_ACCOUNTS_KEY, JSON.stringify(filtered));
 }
 
+// Servers signed into via SSO, offered in the Connect screen's server
+// dropdown alongside saved password accounts (which can't list them: there's
+// no username or password to save). Only URLs, nothing secret, so plain
+// AsyncStorage is fine.
+const SSO_SERVERS_KEY = 'mealie_go.sso_servers';
+
+export async function getSsoServers(): Promise<string[]> {
+  try {
+    const raw = await AsyncStorage.getItem(SSO_SERVERS_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list.filter((u): u is string => typeof u === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function addSsoServer(url: string): Promise<void> {
+  const clean = url.replace(/\/$/, '');
+  const list = (await getSsoServers()).filter(u => u !== clean);
+  list.unshift(clean);
+  await AsyncStorage.setItem(SSO_SERVERS_KEY, JSON.stringify(list.slice(0, 20)));
+}
+
 export async function getServerUrl(): Promise<string> {
   return (await AsyncStorage.getItem(SERVER_URL_KEY)) ?? '';
 }
@@ -500,6 +523,9 @@ export interface AppInfo {
   enableOidc: boolean;
   oidcProviderName: string;
   allowPasswordLogin: boolean;
+  // Mealie's OIDC_AUTO_REDIRECT: the admin wants everyone on SSO. Absent on
+  // servers that don't report it, which reads as false.
+  oidcRedirect?: boolean;
 }
 
 // Unauthenticated -- used on ConnectScreen before any token exists, so it

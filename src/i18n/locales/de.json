@@ -471,7 +471,9 @@
     "oidcNotCompletedMsg": "Der Browser wurde geschlossen, bevor die Anmeldung abgeschlossen war. Falls dein Identitätsanbieter einen Fehler zur Weiterleitungs-URI angezeigt hat, muss dein Server-Admin diese Weiterleitungs-URI beim OIDC-Client von Mealie hinzufügen:\n\n{{uri}}\n\nDu kannst dich stattdessen auch in der App anmelden.",
     "oidcUseInApp": "In der App anmelden",
     "oidcExchangeFailedMsg": "Dein Identitätsanbieter hat dich angemeldet, aber der Mealie-Server hat die Anmeldung abgelehnt.",
-    "oidcRedirectHint": "SSO öffnet sich im Browser. Server-Admins: Füge {{uri}} als Weiterleitungs-URI beim OIDC-Client von Mealie hinzu."
+    "oidcRedirectHint": "SSO öffnet sich im Browser. Server-Admins: Füge {{uri}} als Weiterleitungs-URI beim OIDC-Client von Mealie hinzu.",
+    "usePasswordInstead": "Stattdessen mit Passwort anmelden",
+    "orPassword": "oder mit Passwort anmelden"
   },
   "oidc": {
     "title": "Mit {{provider}} anmelden",
