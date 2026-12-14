@@ -466,7 +466,12 @@
     "apiTokenToggle": "Sign in with an API token instead?",
     "apiTokenHint": "For SSO-only servers: in Mealie's web interface, open your user profile → API Tokens, create a token, and paste it here.",
     "apiTokenPlaceholder": "paste your API token",
-    "apiTokenButton": "Sign In with Token"
+    "apiTokenButton": "Sign In with Token",
+    "oidcNotCompletedTitle": "Sign-in not completed",
+    "oidcNotCompletedMsg": "The browser closed before sign-in finished. If your identity provider showed an error about the redirect URI, your server admin needs to add this redirect URI to Mealie's OIDC client:\n\n{{uri}}\n\nYou can also sign in inside the app instead.",
+    "oidcUseInApp": "Sign in inside the app",
+    "oidcExchangeFailedMsg": "Your identity provider signed you in, but the Mealie server rejected the sign-in.",
+    "oidcRedirectHint": "SSO opens in your browser. Server admins: add {{uri}} as a redirect URI on Mealie's OIDC client."
   },
   "oidc": {
     "title": "Log in with {{provider}}",

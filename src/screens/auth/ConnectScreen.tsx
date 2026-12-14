@@ -8,8 +8,9 @@ import { useAuth } from '../../context/AuthContext';
 import {
   api, login, saveServerUrl, saveToken, saveAccount, removeAccount, getSavedAccounts,
   saveProxyHeaders, getSavedProxyHeadersForServer, saveProxyHeadersForServer, removeSavedProxyHeadersForServer,
-  getAppInfo, isOldMealieVersion,
+  getAppInfo, isOldMealieVersion, getNativeOidcConfig, OIDC_NATIVE_REDIRECT_URI,
 } from '../../lib/mealieApi';
+import { signInWithNativeOidc } from '../../lib/nativeOidc';
 import type { SavedAccount, ProxyHeader, AppInfo } from '../../lib/mealieApi';
 import OidcLoginModal from '../../components/OidcLoginModal';
 import { colors, radius, spacing, typography } from '../../theme';
@@ -180,6 +181,57 @@ export default function ConnectScreen() {
     }
   };
 
+  // SSO: Mealie's native-app flow in the system browser first (v3.23.0+,
+  // see lib/nativeOidc.ts), the in-app WebView flow for older servers or as
+  // a manual fallback. A closed browser is ambiguous -- the user backed out,
+  // or the provider refused our redirect URI and showed its own error page
+  // -- so it offers the in-app route instead of failing silently.
+  const handleOidcPress = async () => {
+    const url = serverUrl.trim().replace(/\/$/, '');
+    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+      Alert.alert(t('connect.invalidUrlTitle'), t('connect.invalidUrlMsg'));
+      return;
+    }
+    const activeProxyHeaders = proxyHeaders.filter(h => h.name.trim());
+    setLoading(true);
+    let config;
+    try {
+      config = await getNativeOidcConfig(url, activeProxyHeaders);
+    } finally {
+      setLoading(false);
+    }
+    if (!config) {
+      setShowOidcModal(true);
+      return;
+    }
+    try {
+      const result = await signInWithNativeOidc(url, activeProxyHeaders, config);
+      if (result.type === 'token') {
+        await completeTokenSignIn(result.token);
+      } else {
+        Alert.alert(
+          result.type === 'cancelled' ? t('connect.oidcNotCompletedTitle') : t('connect.connectionFailedTitle'),
+          result.type === 'cancelled'
+            ? t('connect.oidcNotCompletedMsg', { uri: OIDC_NATIVE_REDIRECT_URI })
+            : `${t('connect.oidcNotCompletedMsg', { uri: OIDC_NATIVE_REDIRECT_URI })}\n\n${t('oidc.diagnosticLabel')}: ${result.message}`,
+          [
+            { text: t('oidc.cancel'), style: 'cancel' },
+            { text: t('connect.oidcUseInApp'), onPress: () => setShowOidcModal(true) },
+          ],
+        );
+      }
+    } catch (e) {
+      Alert.alert(
+        t('connect.connectionFailedTitle'),
+        `${t('connect.oidcExchangeFailedMsg')}\n\n${t('oidc.diagnosticLabel')}: ${e instanceof Error ? e.message.slice(0, 300) : String(e)}`,
+        [
+          { text: t('oidc.cancel'), style: 'cancel' },
+          { text: t('connect.oidcUseInApp'), onPress: () => setShowOidcModal(true) },
+        ],
+      );
+    }
+  };
+
   const handleApiTokenSignIn = () => {
     const url = serverUrl.trim().replace(/\/$/, '');
     const tok = apiToken.trim();
@@ -326,11 +378,16 @@ export default function ConnectScreen() {
           {appInfo?.enableOidc && (
             <TouchableOpacity
               style={[styles.oidcButton, loading && styles.buttonDisabled]}
-              onPress={() => setShowOidcModal(true)}
+              onPress={handleOidcPress}
               disabled={loading}
             >
               <Text style={styles.oidcButtonText}>{t('connect.oidcButton', { provider: appInfo.oidcProviderName || 'SSO' })}</Text>
             </TouchableOpacity>
+          )}
+          {appInfo?.enableOidc && (
+            <Text style={styles.proxyHint} selectable>
+              {t('connect.oidcRedirectHint', { uri: OIDC_NATIVE_REDIRECT_URI })}
+            </Text>
           )}
 
           <TouchableOpacity

@@ -458,7 +458,12 @@
     "apiTokenToggle": "改用 API 令牌登录？",
     "apiTokenHint": "适用于仅支持 SSO 的服务器：在 Mealie 网页界面中打开用户资料 → API 令牌，创建一个令牌并粘贴到此处。",
     "apiTokenPlaceholder": "粘贴您的 API 令牌",
-    "apiTokenButton": "使用令牌登录"
+    "apiTokenButton": "使用令牌登录",
+    "oidcNotCompletedTitle": "登录未完成",
+    "oidcNotCompletedMsg": "浏览器在登录完成前已关闭。如果你的身份提供商显示了有关重定向 URI 的错误，服务器管理员需要将此重定向 URI 添加到 Mealie 的 OIDC 客户端：\n\n{{uri}}\n\n你也可以改为在应用内登录。",
+    "oidcUseInApp": "在应用内登录",
+    "oidcExchangeFailedMsg": "身份提供商已完成登录，但 Mealie 服务器拒绝了此次登录。",
+    "oidcRedirectHint": "SSO 将在浏览器中打开。服务器管理员：请将 {{uri}} 添加为 Mealie OIDC 客户端的重定向 URI。"
   },
   "oidc": {
     "title": "使用 {{provider}} 登录",

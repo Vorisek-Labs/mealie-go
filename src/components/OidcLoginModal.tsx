@@ -34,6 +34,19 @@ interface Props {
 // unexpected response shape) -- if this rework also fails in the field,
 // the point is to get a real diagnosis from that report instead of another
 // round of guessing blind.
+// Mealie v3.25.0 (#8200) turned /api/auth/refresh from GET into POST; the
+// GET is gone (405) on current servers and the POST is a 405 on older
+// ones, so try POST and fall back. Before v1.8.3 this only sent GET, which
+// is why SSO sign-in here never completed on v3.25+ servers.
+const REFRESH_FETCH_JS = `
+  var refreshFetch = function(base) {
+    var opts = { credentials: 'include', headers: { 'Accept': 'application/json' } };
+    return fetch(base + '/api/auth/refresh', Object.assign({ method: 'POST' }, opts)).then(function(r) {
+      return r.status === 405 ? fetch(base + '/api/auth/refresh', Object.assign({ method: 'GET' }, opts)) : r;
+    });
+  };
+`;
+
 function buildProbe(serverUrl: string, expectedOrigin: string, kind: 'poll' | 'manual'): string {
   return `
 (function() {
@@ -46,10 +59,8 @@ function buildProbe(serverUrl: string, expectedOrigin: string, kind: 'poll' | 'm
     reportNotFound('wrong-origin: currently on ' + window.location.href.slice(0, 200));
     return;
   }
-  fetch(${JSON.stringify(serverUrl)} + '/api/auth/refresh', {
-    credentials: 'include',
-    headers: { 'Accept': 'application/json' }
-  })
+  ${REFRESH_FETCH_JS}
+  refreshFetch(${JSON.stringify(serverUrl)})
     .then(function(r) {
       if (!r.ok) { reportNotFound('http-' + r.status + ' ' + r.statusText); return { __handled: true }; }
       return r.json();
@@ -76,14 +87,12 @@ function buildPollScript(serverUrl: string, expectedOrigin: string): string {
   if (window.__mealieOidcProbe) return;
   if (window.location.origin !== ${JSON.stringify(expectedOrigin)}) return;
   window.__mealieOidcProbe = true;
+  ${REFRESH_FETCH_JS}
   var attempts = 0;
   var interval = setInterval(function() {
     attempts++;
     if (attempts > 90) { clearInterval(interval); return; }
-    fetch(${JSON.stringify(serverUrl)} + '/api/auth/refresh', {
-      credentials: 'include',
-      headers: { 'Accept': 'application/json' }
-    })
+    refreshFetch(${JSON.stringify(serverUrl)})
       .then(function(r) { return r.ok ? r.json() : null; })
       .then(function(data) {
         if (data && data.access_token) {

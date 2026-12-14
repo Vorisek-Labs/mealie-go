@@ -466,7 +466,12 @@
     "apiTokenToggle": "Stattdessen mit API-Token anmelden?",
     "apiTokenHint": "Für reine SSO-Server: Öffne in Mealies Weboberfläche dein Benutzerprofil → API-Tokens, erstelle ein Token und füge es hier ein.",
     "apiTokenPlaceholder": "API-Token einfügen",
-    "apiTokenButton": "Mit Token anmelden"
+    "apiTokenButton": "Mit Token anmelden",
+    "oidcNotCompletedTitle": "Anmeldung nicht abgeschlossen",
+    "oidcNotCompletedMsg": "Der Browser wurde geschlossen, bevor die Anmeldung abgeschlossen war. Falls dein Identitätsanbieter einen Fehler zur Weiterleitungs-URI angezeigt hat, muss dein Server-Admin diese Weiterleitungs-URI beim OIDC-Client von Mealie hinzufügen:\n\n{{uri}}\n\nDu kannst dich stattdessen auch in der App anmelden.",
+    "oidcUseInApp": "In der App anmelden",
+    "oidcExchangeFailedMsg": "Dein Identitätsanbieter hat dich angemeldet, aber der Mealie-Server hat die Anmeldung abgelehnt.",
+    "oidcRedirectHint": "SSO öffnet sich im Browser. Server-Admins: Füge {{uri}} als Weiterleitungs-URI beim OIDC-Client von Mealie hinzu."
   },
   "oidc": {
     "title": "Mit {{provider}} anmelden",

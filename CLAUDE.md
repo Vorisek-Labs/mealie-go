@@ -462,7 +462,9 @@ empty filter string, same as the "no filter" default.
 |---|---|---|
 | POST | `/api/auth/token` | Form data (NOT JSON): `username, password, remember_me` |
 | GET | `/api/users/self` | Returns UserProfile (includes `groupSlug`, used for share links) |
-| GET | `/api/auth/refresh` | Re-signs a **still-valid** token for a fresh one. Cannot recover an already-expired token — must be called proactively, not reactively on 401. `AuthContext` calls this every 6h and on app-foreground. |
+| POST | `/api/auth/refresh` | Re-signs a **still-valid** token for a fresh one. Cannot recover an already-expired token — must be called proactively, not reactively on 401. **Was GET until Mealie v3.25.0 (#8200, 2026-09-02), which removed GET — flagged in its release notes as a breaking change for app developers.** `api.refreshToken()` sends POST and falls back to GET only on 405, and bypasses `request()` (whose any-405-means-redirect-downgrade retry is wrong here). Refuses long-lived API tokens with a 400 on v3.25+. `AuthContext` checks every 15 min + on foreground + right after sign-in/restore, and refreshes once past the halfway point of the token's own `iat`..`exp` (6h cadence if no `iat`); never for `long_token` API tokens. |
+| GET | `/api/auth/oauth/native/config` | **Unauthenticated, v3.23.0+ (#7804).** `{ authorization_endpoint, client_id, scope }` for a native PKCE request. 404 = OIDC off or older server → app falls back to the WebView flow. |
+| POST | `/api/auth/oauth/native/token` | **v3.23.0+.** JSON `{ code, code_verifier, redirect_uri, nonce }` → `{ access_token, token_type, expires_in }`. Mealie does the code exchange server-side (with the client secret, or without one when the admin sets `OIDC_NATIVE_CLIENT_ID` + `OIDC_NATIVE_CONFIDENTIAL=false`, v3.29.0+, for Google/Microsoft). |
 | GET | `/api/app/about` | **Unauthenticated.** Returns `AppInfo`: `version`, `enableOidc`, `oidcProviderName`, `allowPasswordLogin`. `ConnectScreen` calls this on server-URL blur (`getAppInfo()` in `mealieApi.ts`) to decide whether to show password fields, an OIDC button, or both — fails soft to `null` (password fields shown) on any error so it can never regress the existing login path. |
 | GET | `/api/auth/oauth` | Kicks off Mealie's server-side OIDC redirect. See "SSO / OIDC login" below — opened in an embedded WebView, not called directly. |
 
@@ -474,6 +476,37 @@ empty filter string, same as the "no filter" default.
 | DELETE | `/api/comments/{commentId}` | Same prefix correction as above |
 
 ### SSO / OIDC login
+
+**Current state (v1.8.3, 2026-12-14) — read this first; the WebView history below is now the fallback.**
+- **Primary path: Mealie's native-app OIDC flow in the system browser** (`lib/nativeOidc.ts`). The
+  SSO button calls `getNativeOidcConfig()`; if the server answers, the app builds its own
+  authorization-code + PKCE (S256) request with `state` and `nonce`, opens it with
+  `expo-web-browser`'s `openAuthSessionAsync` (Custom Tabs), catches the redirect at
+  **`com.voriseklabs.mealiego:/oauth/callback`** (`OIDC_NATIVE_REDIRECT_URI`; `app.json` `scheme`
+  registers the intent filter), checks `state`, and POSTs the code to `/api/auth/oauth/native/token`.
+  New deps: `expo-web-browser`, `expo-crypto` (random bytes + SHA-256).
+- **The server admin must register that redirect URI on the OIDC client at their provider** —
+  Mealie's docs say so explicitly; the provider's redirect-URI allowlist is the access control. The
+  Connect screen shows the URI in a selectable hint under the SSO button. The URI contains a period
+  on purpose: Google only accepts reverse-domain custom schemes. Google/Microsoft additionally need
+  `OIDC_NATIVE_CLIENT_ID` + `OIDC_NATIVE_CONFIDENTIAL=false` on the server (Mealie v3.29.0+, see
+  Mealie's oidc-v2 docs, "Native and mobile clients").
+- An unregistered redirect URI looks like a **cancel** from the app's side (the provider shows its
+  own error page and never redirects), so a closed browser gets an alert naming the URI, with
+  "Sign in inside the app" → the WebView modal. Redirect errors / exchange failures show a
+  diagnostic line, same convention as the WebView's.
+- Native flow needs Mealie **v3.23.0+**; older servers (404 on the config route) go straight to the
+  WebView modal, unchanged.
+- **Why SSO "didn't exist" for users on current Mealie:** the WebView detection probed
+  `GET /api/auth/refresh`, which v3.25.0 removed (405). So from 2026-09-02 on, the WebView flow
+  could never complete on an up-to-date server — the manual check would have reported
+  `http-405 Method Not Allowed`. The probe now tries POST and falls back to GET on 405
+  (`REFRESH_FETCH_JS` in `OidcLoginModal.tsx`). Cookie auth on POST refresh confirmed in v3.33.0
+  source (`get_auth_token` cookie fallback, no CSRF check). Since v3.29-ish the server sets the
+  session cookie itself again via `Set-Cookie` (non-httpOnly), but the probe doesn't care either way.
+- **Still not verified against a live OIDC server** — no IdP to test with. If reported broken, ask
+  for: Mealie version, provider, whether the redirect URI was registered, and the diagnostic line.
+
 Added 2026-07-18 after user feedback ("no SSO support?") plus a related finding: `allowPasswordLogin`
 can be `false` for a server configured SSO-only, which before this fix meant the app simply couldn't
 log in at all, with zero explanation.
@@ -533,9 +566,9 @@ same `get_current_user` path as any Bearer token — confirmed in source). Conne
 collapsed "Sign in with an API token instead?" section (mirrors the proxy-header pattern); the
 pasted token goes through `completeTokenSignIn()` (renamed from `handleOidcSuccess` — shared by
 the OIDC modal's success path, since both flows end the same way: a bearer token validated via
-`api.getSelf()`). Note: `AuthContext`'s 6-hourly silent refresh will swap a pasted 5-year token
-for a normal short-lived one on first refresh — session behavior thereafter matches a password
-login; acceptable, just not obvious.
+`api.getSelf()`). (Before v1.8.3 the silent refresh swapped a pasted 5-year token for a short-lived
+one on older servers; it now skips `long_token` tokens entirely, and v3.25+ servers refuse that
+exchange anyway.)
 
 **Still not confirmed working end-to-end** (no OIDC test server available), but v1.4.0's approach
 is grounded in confirmed backend behavior rather than assumptions about cookie storage — and the
@@ -704,7 +737,20 @@ Full audit done 2026-07-09 (see Build Status part 8). Summary of what to keep in
   servers.
 - If you add any new HTML-building code (like the PDF export's `buildRecipePdfHtml`), run
   user/server-controlled text through `escapeHtml()` before interpolating — the existing PDF
-  builder does this correctly for every field; match that pattern.
+  builder does this correctly for every field; match that pattern. (Mealie's Nov 2026 advisory
+  GHSA-h73g-85mv-f42f is stored HTML injection in recipe fields — exactly the input this protects
+  against. The app renders recipe text as plain `<Text>` everywhere else, so it's not exposed.)
+- **Don't pass server-controlled URLs straight to `Linking.openURL`** — restrict to `http(s)`.
+  Recipe fields like `orgURL` are editable by any group member and filled in by scrapers;
+  `openURL` will hand any scheme (`intent:`, `tel:`, other apps' deep links) to the OS. Same rule
+  for the OIDC `authorization_endpoint` (`nativeOidc.ts` checks it).
+- **Session handling (v1.8.3)**: launch only clears saved credentials on a real `401`; previously
+  any failure (offline, away from a LAN-only server) wiped the token and forced a re-login.
+- **Mealie security releases reviewed 2026-12-14 (v3.25–v3.33)**: v3.31.0 fixed ~20 advisories
+  (cross-group/household IDOR, private-recipe disclosure, comment injection), v3.33.0 replaced
+  `orjson` (critical CVEs). All server-side — nothing for the app to patch, but it's worth telling
+  users to update their server. v3.31.0 also dropped `cookTime` from responses (moved into
+  `performTime`); the app already prefers `performTime`, so no change needed.
 
 ---
 
@@ -1293,7 +1339,35 @@ At the end of every session, commit all changes AND update the Current Build Sta
 
 ## Current Build Status
 
-**Session (latest) — 2026-09-14**
+**Session (latest) — 2026-12-14**
+
+### Session 2026-12-14 — native SSO, refresh fix for Mealie v3.25+, security review, v1.8.3
+- Trigger: a user asked for OIDC support. It already existed (v1.3.0–1.4.1), so the real question
+  was why it looked missing. Reviewed every Mealie release since the last session (v3.25.0 →
+  v3.33.0) against the v3.33.0 source. Found **Mealie v3.25.0 removed `GET /api/auth/refresh`**
+  (now POST), which broke two things for anyone on a current server since 2026-09-02:
+  1. **The WebView SSO flow could never complete** (its session probe was that GET).
+  2. **Silent token refresh 405'd**, so every session died at `TOKEN_TIME` (default 48h) —
+     everyone, not just SSO users.
+- Added **native OIDC in the system browser** via Mealie's own native endpoints (v3.23.0+, PKCE),
+  with the WebView as fallback. Admins must register `com.voriseklabs.mealiego:/oauth/callback`
+  at their IdP. Full detail in SSO / OIDC login above.
+- Refresh now POSTs (GET fallback on 405), is scheduled off the token's own lifetime, and skips API
+  tokens. Launch no longer wipes credentials on non-401 failures.
+- Security: reviewed the ~20 advisories in v3.31.0 and the orjson fix in v3.33.0. All server-side;
+  app-side notes added to the Security section.
+- **Parked work:** the uncommitted v1.9.0 changes found in the tree (AI import via
+  `/create/ai/stream`, sort/filter changes, a recipe source link; last touched 2026-10-04,
+  versionCode 36, never released) were committed as-is to branch **`wip/v1.9.0-ai-import`** so this
+  fix could ship without them. That branch needs `master` merged in, and its source-link button
+  needs the http(s)-only guard from the Security section. versionCode jumped to 37 here because 35
+  and 36 may already have gone to Play Console.
+- `npx tsc --noEmit` clean. Prebuild was needed (new native modules + `scheme`); the intent filter
+  for the scheme is in the generated manifest. **No device connected — not run on-device, and the
+  two new native modules haven't been exercised under R8.** To verify: SSO button opens Custom
+  Tabs, `expo-crypto` doesn't throw, and a password session survives past 24h.
+
+**Session — 2026-09-14**
 
 ### Session 2026-09-14 — URL import 524 on video URLs, v1.8.2
 - Ken: importing an Instagram video failed with "error code 524"; normal web-page imports still

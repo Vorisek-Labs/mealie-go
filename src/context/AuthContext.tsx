@@ -6,10 +6,43 @@ import {
 import { clearRecipeFilterOptionsCache } from '../hooks/useRecipeFilterOptions';
 import type { UserProfile } from '../types';
 
-// Refresh well before typical JWT expiry so the user is never forced to a
-// surprise re-login mid-session. /api/auth/refresh only works on a token
-// that's still valid, so this must run proactively, not on 401.
-const REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000;
+// Refresh well before expiry so the user is never forced to a surprise
+// re-login mid-session. /api/auth/refresh only works on a token that's
+// still valid, so this must run proactively, not on 401.
+//
+// The schedule comes from the token itself: past the halfway point of its
+// lifetime (iat..exp), refresh. A fixed 6h timer used to do this, which
+// loses the session outright on a server whose TOKEN_TIME is under 6h
+// (Mealie allows down to 1h, and since v3.25 recommends lowering it).
+// Tokens without iat fall back to the old 6h cadence.
+const CHECK_INTERVAL_MS = 15 * 60 * 1000;
+const FALLBACK_REFRESH_MS = 6 * 60 * 60 * 1000;
+
+interface TokenClaims { exp?: number; iat?: number; long_token?: boolean }
+
+function decodeClaims(token: string): TokenClaims | null {
+  try {
+    const part = token.split('.')[1];
+    if (!part) return null;
+    const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)));
+  } catch {
+    return null;
+  }
+}
+
+function refreshDue(token: string, lastRefreshAt: number): boolean {
+  const claims = decodeClaims(token);
+  // Long-lived API tokens (pasted on the Connect screen) can't be refreshed:
+  // Mealie v3.25+ refuses with a 400 so a revoked API token can't be
+  // laundered into a session token. They last years anyway.
+  if (claims?.long_token) return false;
+  const now = Date.now() / 1000;
+  if (claims?.exp && claims?.iat && claims.exp > claims.iat) {
+    return now >= claims.iat + (claims.exp - claims.iat) / 2;
+  }
+  return Date.now() - lastRefreshAt >= FALLBACK_REFRESH_MS;
+}
 
 interface AuthContextType {
   user: UserProfile | null;
@@ -56,8 +89,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const profile = await api.getSelf();
       setUser(profile);
       signedInRef.current = true;
-    } catch {
-      await clearCredentials();
+    } catch (e) {
+      // Only a rejected token ends the session. Before this, ANY failure --
+      // phone offline, away from a LAN-only server, a proxy hiccup -- wiped
+      // the saved token at launch and forced a full re-login.
+      if (e instanceof Error && e.message === 'UNAUTHORIZED') await clearCredentials();
     } finally {
       setLoading(false);
     }
@@ -65,11 +101,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => { checkSession(); }, [checkSession]);
 
+  const lastRefreshRef = useRef(Date.now());
   const silentRefresh = useCallback(async () => {
     if (!signedInRef.current) return;
     try {
+      if (!refreshDue(await getToken(), lastRefreshRef.current)) return;
       const { access_token } = await api.refreshToken();
       await saveToken(access_token);
+      lastRefreshRef.current = Date.now();
       setToken(access_token);
     } catch {
       // Non-fatal — the existing token may still be valid, or the user will
@@ -77,8 +116,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // A session restored at launch may already be past its halfway point.
+  useEffect(() => { if (user) silentRefresh(); }, [user, silentRefresh]);
+
   useEffect(() => {
-    const interval = setInterval(silentRefresh, REFRESH_INTERVAL_MS);
+    const interval = setInterval(silentRefresh, CHECK_INTERVAL_MS);
     const subscription = AppState.addEventListener('change', state => {
       if (state === 'active') silentRefresh();
     });

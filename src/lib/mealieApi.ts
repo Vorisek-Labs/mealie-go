@@ -547,6 +547,55 @@ export function isOldMealieVersion(version: string | undefined): boolean {
 // approach failed in the field).
 export const OIDC_LOGIN_PATH = '/api/auth/oauth';
 
+// Native OIDC (Mealie v3.23.0+, #7804) -- the flow Mealie added for mobile
+// apps, and now the primary path: the app runs its own PKCE authorization
+// request in the system browser (Custom Tabs), catches the code at this
+// redirect URI, and Mealie exchanges it server-side. No cookies, no
+// WebView, and passkeys work (they don't inside a WebView). The admin has
+// to register this redirect URI on the OIDC client at their provider --
+// that's the access control. It contains a period on purpose: Google only
+// accepts custom-scheme redirects of the reverse-domain form.
+export const OIDC_NATIVE_REDIRECT_URI = 'com.voriseklabs.mealiego:/oauth/callback';
+
+export interface NativeOidcConfig {
+  authorization_endpoint: string;
+  client_id: string;
+  scope: string;
+}
+
+// Unauthenticated. Resolves null when the server can't do the native flow
+// (older than v3.23.0, OIDC not configured, or anything unexpected), so the
+// caller falls back to the WebView flow.
+export async function getNativeOidcConfig(serverUrl: string, proxyHeaders: ProxyHeader[] = []): Promise<NativeOidcConfig | null> {
+  try {
+    const res = await fetch(`${serverUrl}/api/auth/oauth/native/config`, {
+      headers: { ...headersToRecord(proxyHeaders), Accept: 'application/json' },
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (typeof data?.authorization_endpoint !== 'string' || typeof data?.client_id !== 'string') return null;
+    return { authorization_endpoint: data.authorization_endpoint, client_id: data.client_id, scope: data.scope || 'openid email profile' };
+  } catch {
+    return null;
+  }
+}
+
+export async function exchangeNativeOidcCode(
+  serverUrl: string,
+  proxyHeaders: ProxyHeader[],
+  body: { code: string; code_verifier: string; redirect_uri: string; nonce: string },
+): Promise<string> {
+  const res = await fetch(`${serverUrl}/api/auth/oauth/native/token`, {
+    method: 'POST',
+    headers: { ...headersToRecord(proxyHeaders), 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`${res.status}: ${await res.text().catch(() => res.statusText)}`);
+  const data = await res.json();
+  if (typeof data?.access_token !== 'string') throw new Error('The server did not return a token.');
+  return data.access_token;
+}
+
 // Media endpoints take the recipe UUID (recipe.id), NOT the slug —
 // passing a slug returns a 422 UUID-parse error from the server.
 // `version` busts the RN Image cache after a new image is uploaded.
@@ -573,8 +622,23 @@ export const api = {
   // Refresh a still-valid JWT for a new one with a fresh expiry.
   // Only works while the current token is still valid — an already-expired
   // token can't be refreshed (the server must decode it to issue a new one).
-  refreshToken: () =>
-    request<{ access_token: string }>('/api/auth/refresh'),
+  //
+  // Mealie v3.25.0 (#8200) removed `GET /api/auth/refresh` and made it a
+  // POST -- announced as a breaking change for app developers. Every app
+  // version before 1.8.3 still sent GET, so on v3.25+ the refresh silently
+  // 405'd and sessions died at TOKEN_TIME (default 48h). POST first, GET
+  // only on 405 for older servers. Deliberately NOT routed through
+  // request(): that treats any 405 as a redirect downgrade and retries on
+  // the other http/https scheme, which isn't what a 405 means here.
+  refreshToken: async (): Promise<{ access_token: string }> => {
+    const [serverUrl, token, proxyHeaders] = await Promise.all([getServerUrl(), getToken(), getProxyHeaders()]);
+    const headers = { ...headersToRecord(proxyHeaders), Accept: 'application/json', Authorization: `Bearer ${token}` };
+    let res = await fetch(`${serverUrl}/api/auth/refresh`, { method: 'POST', headers });
+    if (res.status === 405) res = await fetch(`${serverUrl}/api/auth/refresh`, { method: 'GET', headers });
+    if (res.status === 401) throw new Error('UNAUTHORIZED');
+    if (!res.ok) throw new Error(`${res.status}: ${await res.text().catch(() => res.statusText)}`);
+    return res.json();
+  },
 
   // Favorites & ratings (per-user; distinct from the recipe's own aggregate rating)
   getFavoriteRecipeIds: (userId: string) =>

@@ -2,7 +2,8 @@
   "expo": {
     "name": "Mealie Go",
     "slug": "mealie-go",
-    "version": "1.9.0",
+    "scheme": "com.voriseklabs.mealiego",
+    "version": "1.9.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -19,7 +20,7 @@
         "backgroundColor": "#0F0D0A"
       },
       "package": "com.voriseklabs.mealiego",
-      "versionCode": 36,
+      "versionCode": 37,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW"
@@ -62,7 +63,8 @@
       ],
       "expo-asset",
       "expo-sharing",
-      "react-native-edge-to-edge"
+      "react-native-edge-to-edge",
+      "expo-web-browser"
     ]
   }
 }
