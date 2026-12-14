@@ -473,7 +473,10 @@
     "oidcExchangeFailedMsg": "Your identity provider signed you in, but the Mealie server rejected the sign-in.",
     "oidcRedirectHint": "SSO opens in your browser. Server admins: add {{uri}} as a redirect URI on Mealie's OIDC client.",
     "usePasswordInstead": "Use a password instead",
-    "orPassword": "or sign in with a password"
+    "orPassword": "or sign in with a password",
+    "removeServerTitle": "Remove saved server",
+    "removeServerMsg": "Remove {{url}} from this device? Any saved usernames, passwords and proxy headers for it are deleted too.",
+    "removeServerConfirm": "Remove"
   },
   "oidc": {
     "title": "Log in with {{provider}}",

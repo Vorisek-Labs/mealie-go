@@ -473,7 +473,10 @@
     "oidcExchangeFailedMsg": "Tu proveedor de identidad te autenticó, pero el servidor de Mealie rechazó el inicio de sesión.",
     "oidcRedirectHint": "El SSO se abre en tu navegador. Administradores: añadan {{uri}} como URI de redirección en el cliente OIDC de Mealie.",
     "usePasswordInstead": "Usar una contraseña",
-    "orPassword": "o inicia sesión con contraseña"
+    "orPassword": "o inicia sesión con contraseña",
+    "removeServerTitle": "Eliminar servidor guardado",
+    "removeServerMsg": "¿Eliminar {{url}} de este dispositivo? También se borrarán los usuarios, contraseñas y encabezados de proxy guardados para él.",
+    "removeServerConfirm": "Eliminar"
   },
   "oidc": {
     "title": "Iniciar sesión con {{provider}}",

@@ -515,7 +515,9 @@ empty filter string, same as the "no filter" default.
   - Unknown/unreachable: plain password form, as always.
   - Servers signed into via SSO are remembered (`getSsoServers`/`addSsoServer`, AsyncStorage,
     URLs only) and listed in the saved-server dropdown; picking one doesn't pop the keyboard.
-    There's no UI to remove an entry from that dropdown (same as saved accounts).
+  - Each dropdown entry has a ✕ that, after a confirm, forgets the server (`removeSavedServer`):
+    its saved accounts and passwords, SSO entry, and remembered proxy headers. Added at Ken's
+    request after testing left a stray entry with no way to remove it.
 - **`OidcLoginModal` uses `incognito`** (clears Android's CookieManager when the WebView opens).
   Found testing: without it, Mealie's session cookie survived the app's sign-out, and the next SSO
   tap silently signed back in as the previous user. RN's fetch shares that cookie jar, which is
@@ -1413,8 +1415,9 @@ At the end of every session, commit all changes AND update the Current Build Sta
 - **Not yet observed**: a real background refresh against Ken's server. It only fires past the
   token's halfway point, 24h after sign-in with his `tokenTime: 48`. Look for it next session; a
   session that's still alive after 48h is the proof.
-- Test leftover on Ken's phone: `http://localhost:8765` sits in the saved-server dropdown, and
-  there's no UI to remove it.
+- Added a ✕ to the saved-server dropdown to remove a server (Ken: "we need a way to remove
+  servers"). Tested on-device by removing the mock server's entry: the removal persists across a
+  restart, and tapping a row still selects it. Ken's phone is signed back into his own server.
 
 **Session — 2026-09-14**
 

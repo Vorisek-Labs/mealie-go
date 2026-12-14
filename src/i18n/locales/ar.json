@@ -465,7 +465,10 @@
     "oidcExchangeFailedMsg": "سجّلك مزوّد الهوية، لكن خادم Mealie رفض تسجيل الدخول.",
     "oidcRedirectHint": "يُفتح SSO في المتصفح. للمسؤولين: أضيفوا {{uri}} كعنوان إعادة توجيه في عميل OIDC الخاص بـ Mealie.",
     "usePasswordInstead": "استخدام كلمة مرور بدلًا من ذلك",
-    "orPassword": "أو سجّل الدخول بكلمة مرور"
+    "orPassword": "أو سجّل الدخول بكلمة مرور",
+    "removeServerTitle": "إزالة الخادم المحفوظ",
+    "removeServerMsg": "هل تريد إزالة {{url}} من هذا الجهاز؟ ستُحذف أيضًا أسماء المستخدمين وكلمات المرور وترويسات الوكيل المحفوظة له.",
+    "removeServerConfirm": "إزالة"
   },
   "oidc": {
     "title": "تسجيل الدخول عبر {{provider}}",

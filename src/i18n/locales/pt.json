@@ -473,7 +473,10 @@
     "oidcExchangeFailedMsg": "Seu provedor de identidade autenticou você, mas o servidor Mealie recusou o login.",
     "oidcRedirectHint": "O SSO abre no navegador. Administradores: adicionem {{uri}} como URI de redirecionamento no cliente OIDC do Mealie.",
     "usePasswordInstead": "Usar uma senha",
-    "orPassword": "ou entre com uma senha"
+    "orPassword": "ou entre com uma senha",
+    "removeServerTitle": "Remover servidor salvo",
+    "removeServerMsg": "Remover {{url}} deste dispositivo? Usuários, senhas e cabeçalhos de proxy salvos para ele também serão apagados.",
+    "removeServerConfirm": "Remover"
   },
   "oidc": {
     "title": "Entrar com {{provider}}",

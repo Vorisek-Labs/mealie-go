@@ -465,7 +465,10 @@
     "oidcExchangeFailedMsg": "身份提供商已完成登录，但 Mealie 服务器拒绝了此次登录。",
     "oidcRedirectHint": "SSO 将在浏览器中打开。服务器管理员：请将 {{uri}} 添加为 Mealie OIDC 客户端的重定向 URI。",
     "usePasswordInstead": "改用密码登录",
-    "orPassword": "或使用密码登录"
+    "orPassword": "或使用密码登录",
+    "removeServerTitle": "移除已保存的服务器",
+    "removeServerMsg": "要从此设备移除 {{url}} 吗？为其保存的用户名、密码和代理请求头也会一并删除。",
+    "removeServerConfirm": "移除"
   },
   "oidc": {
     "title": "使用 {{provider}} 登录",

@@ -9,7 +9,7 @@ import {
   api, login, saveServerUrl, saveToken, saveAccount, removeAccount, getSavedAccounts,
   saveProxyHeaders, getSavedProxyHeadersForServer, saveProxyHeadersForServer, removeSavedProxyHeadersForServer,
   getAppInfo, isOldMealieVersion, getNativeOidcConfig, OIDC_NATIVE_REDIRECT_URI,
-  getSsoServers, addSsoServer,
+  getSsoServers, addSsoServer, removeSavedServer,
 } from '../../lib/mealieApi';
 import { signInWithNativeOidc } from '../../lib/nativeOidc';
 import type { SavedAccount, ProxyHeader, AppInfo } from '../../lib/mealieApi';
@@ -120,6 +120,27 @@ export default function ConnectScreen() {
     });
     checkAppInfo(url);
   }
+
+  const confirmRemoveServer = (url: string) => {
+    Alert.alert(t('connect.removeServerTitle'), t('connect.removeServerMsg', { url }), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('connect.removeServerConfirm'),
+        style: 'destructive',
+        onPress: async () => {
+          await removeSavedServer(url);
+          const [accounts, sso] = await Promise.all([getSavedAccounts(), getSsoServers()]);
+          setSavedAccounts(accounts);
+          setSsoServers(sso);
+          if (![...accounts.map(a => a.serverUrl), ...sso].length) setShowServerDrop(false);
+          if (serverUrl.trim().replace(/\/$/, '') === url) {
+            setUsername('');
+            setPassword('');
+          }
+        },
+      },
+    ]);
+  };
 
   const addProxyHeader = () => setProxyHeaders(hs => [...hs, { name: '', value: '' }]);
 
@@ -344,10 +365,17 @@ export default function ConnectScreen() {
                 {uniqueServers.map(url => (
                   <TouchableOpacity
                     key={url}
-                    style={styles.dropItem}
+                    style={[styles.dropItem, styles.dropItemRow]}
                     onPress={() => selectServer(url)}
                   >
-                    <Text style={styles.dropItemText} numberOfLines={1}>{url}</Text>
+                    <Text style={[styles.dropItemText, { flex: 1 }]} numberOfLines={1}>{url}</Text>
+                    <TouchableOpacity
+                      onPress={() => confirmRemoveServer(url)}
+                      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                      accessibilityLabel={t('connect.removeServerTitle')}
+                    >
+                      <Text style={styles.dropRemoveText}>✕</Text>
+                    </TouchableOpacity>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -691,6 +719,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
+  dropItemRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  dropRemoveText: { fontSize: typography.size.md, color: colors.textSecondary, paddingHorizontal: spacing.xs },
   dropItemText: {
     fontSize: typography.size.md,
     color: colors.textPrimary,

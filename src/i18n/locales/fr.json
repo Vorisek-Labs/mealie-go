@@ -473,7 +473,10 @@
     "oidcExchangeFailedMsg": "Votre fournisseur d'identité vous a connecté, mais le serveur Mealie a refusé la connexion.",
     "oidcRedirectHint": "Le SSO s'ouvre dans votre navigateur. Administrateurs : ajoutez {{uri}} comme URI de redirection du client OIDC de Mealie.",
     "usePasswordInstead": "Utiliser un mot de passe",
-    "orPassword": "ou connectez-vous avec un mot de passe"
+    "orPassword": "ou connectez-vous avec un mot de passe",
+    "removeServerTitle": "Supprimer le serveur enregistré",
+    "removeServerMsg": "Supprimer {{url}} de cet appareil ? Les identifiants, mots de passe et en-têtes de proxy enregistrés pour ce serveur seront aussi supprimés.",
+    "removeServerConfirm": "Supprimer"
   },
   "oidc": {
     "title": "Se connecter avec {{provider}}",

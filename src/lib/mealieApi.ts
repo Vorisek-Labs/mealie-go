@@ -159,6 +159,20 @@ export async function addSsoServer(url: string): Promise<void> {
   await AsyncStorage.setItem(SSO_SERVERS_KEY, JSON.stringify(list.slice(0, 20)));
 }
 
+// "Forget this server" from the Connect screen's dropdown: every saved
+// account (and its password) for it, its SSO entry, and its remembered proxy
+// headers. Doesn't touch an active session -- the dropdown is only shown
+// while signed out.
+export async function removeSavedServer(serverUrl: string): Promise<void> {
+  const clean = serverUrl.replace(/\/$/, '');
+  const accounts = await getSavedAccounts();
+  const keep = accounts.filter(a => a.serverUrl !== clean);
+  if (keep.length !== accounts.length) await SecureStore.setItemAsync(SAVED_ACCOUNTS_KEY, JSON.stringify(keep));
+  const sso = await getSsoServers();
+  if (sso.includes(clean)) await AsyncStorage.setItem(SSO_SERVERS_KEY, JSON.stringify(sso.filter(u => u !== clean)));
+  await removeSavedProxyHeadersForServer(clean);
+}
+
 export async function getServerUrl(): Promise<string> {
   return (await AsyncStorage.getItem(SERVER_URL_KEY)) ?? '';
 }

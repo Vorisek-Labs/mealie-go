@@ -473,7 +473,10 @@
     "oidcExchangeFailedMsg": "Dein Identitätsanbieter hat dich angemeldet, aber der Mealie-Server hat die Anmeldung abgelehnt.",
     "oidcRedirectHint": "SSO öffnet sich im Browser. Server-Admins: Füge {{uri}} als Weiterleitungs-URI beim OIDC-Client von Mealie hinzu.",
     "usePasswordInstead": "Stattdessen mit Passwort anmelden",
-    "orPassword": "oder mit Passwort anmelden"
+    "orPassword": "oder mit Passwort anmelden",
+    "removeServerTitle": "Gespeicherten Server entfernen",
+    "removeServerMsg": "{{url}} von diesem Gerät entfernen? Gespeicherte Benutzernamen, Passwörter und Proxy-Header dafür werden ebenfalls gelöscht.",
+    "removeServerConfirm": "Entfernen"
   },
   "oidc": {
     "title": "Mit {{provider}} anmelden",
