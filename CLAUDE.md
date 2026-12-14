@@ -462,7 +462,7 @@ empty filter string, same as the "no filter" default.
 |---|---|---|
 | POST | `/api/auth/token` | Form data (NOT JSON): `username, password, remember_me` |
 | GET | `/api/users/self` | Returns UserProfile (includes `groupSlug`, used for share links) |
-| POST | `/api/auth/refresh` | Re-signs a **still-valid** token for a fresh one. Cannot recover an already-expired token — must be called proactively, not reactively on 401. **Was GET until Mealie v3.25.0 (#8200, 2026-09-02), which removed GET — flagged in its release notes as a breaking change for app developers.** `api.refreshToken()` sends POST and falls back to GET only on 405, and bypasses `request()` (whose any-405-means-redirect-downgrade retry is wrong here). Refuses long-lived API tokens with a 400 on v3.25+. `AuthContext` checks every 15 min + on foreground + right after sign-in/restore, and refreshes once past the halfway point of the token's own `iat`..`exp` (6h cadence if no `iat`); never for `long_token` API tokens. |
+| POST | `/api/auth/refresh` | Re-signs a **still-valid** token for a fresh one. Cannot recover an already-expired token — must be called proactively, not reactively on 401. **Was GET until Mealie v3.25.0 (#8200, 2026-09-02), which removed GET — flagged in its release notes as a breaking change for app developers.** `api.refreshToken()` sends POST and falls back to GET on any non-401 failure (old servers 405 the POST), accepting only a JSON body with `access_token` — on v3.25+ a GET returns **200 with the SPA's HTML shell** (seen on Ken's live v3.32.0), so a 200 alone proves nothing; and bypasses `request()` (whose any-405-means-redirect-downgrade retry is wrong here). Refuses long-lived API tokens with a 400 on v3.25+. `AuthContext` checks every 15 min + on foreground + right after sign-in/restore, and refreshes once past the halfway point of the token's own `iat`..`exp` (6h cadence if no `iat`); never for `long_token` API tokens. |
 | GET | `/api/auth/oauth/native/config` | **Unauthenticated, v3.23.0+ (#7804).** `{ authorization_endpoint, client_id, scope }` for a native PKCE request. 404 = OIDC off or older server → app falls back to the WebView flow. |
 | POST | `/api/auth/oauth/native/token` | **v3.23.0+.** JSON `{ code, code_verifier, redirect_uri, nonce }` → `{ access_token, token_type, expires_in }`. Mealie does the code exchange server-side (with the client secret, or without one when the admin sets `OIDC_NATIVE_CLIENT_ID` + `OIDC_NATIVE_CONFIDENTIAL=false`, v3.29.0+, for Google/Microsoft). |
 | GET | `/api/app/about` | **Unauthenticated.** Returns `AppInfo`: `version`, `enableOidc`, `oidcProviderName`, `allowPasswordLogin`. `ConnectScreen` calls this on server-URL blur (`getAppInfo()` in `mealieApi.ts`) to decide whether to show password fields, an OIDC button, or both — fails soft to `null` (password fields shown) on any error so it can never regress the existing login path. |
@@ -500,7 +500,7 @@ empty filter string, same as the "no filter" default.
 - **Why SSO "didn't exist" for users on current Mealie:** the WebView detection probed
   `GET /api/auth/refresh`, which v3.25.0 removed (405). So from 2026-09-02 on, the WebView flow
   could never complete on an up-to-date server — the manual check would have reported
-  `http-405 Method Not Allowed`. The probe now tries POST and falls back to GET on 405
+  `http-405 Method Not Allowed`. The probe now tries POST and falls back to GET on any non-401 failure
   (`REFRESH_FETCH_JS` in `OidcLoginModal.tsx`). Cookie auth on POST refresh confirmed in v3.33.0
   source (`get_auth_token` cookie fallback, no CSRF check). Since v3.29-ish the server sets the
   session cookie itself again via `Set-Cookie` (non-httpOnly), but the probe doesn't care either way.
@@ -1364,7 +1364,9 @@ At the end of every session, commit all changes AND update the Current Build Sta
   Play**, otherwise the next session can build from a tree that's behind what users have.
 - **Backward compatibility (Ken: "not everyone is diligent about updating"), checked against
   Mealie's source at v2.0.0, v3.0.0 and v3.33.0:**
-  - Refresh: POST, then GET on 405. Pre-v3.25 servers 405 the POST (GET-only route), then GET works.
+  - Refresh: POST, then GET on any non-401 failure. Pre-v3.25 servers 405 the POST (the GET-only API
+    route and the SPA's static mount both reject it), then GET works. Only a JSON `access_token` body
+    counts, because v3.25+ answers GET with a 200 HTML page.
   - Refresh timing: pre-v3.25 tokens have `exp` but no `iat`, so the app keeps the old 6h cadence,
     plus a refresh whenever under an hour is left.
   - SSO: the native routes 404 before v3.23, so `getNativeOidcConfig` returns null (any non-OK or

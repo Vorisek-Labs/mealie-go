@@ -36,13 +36,15 @@ interface Props {
 // round of guessing blind.
 // Mealie v3.25.0 (#8200) turned /api/auth/refresh from GET into POST; the
 // GET is gone (405) on current servers and the POST is a 405 on older
-// ones, so try POST and fall back. Before v1.9.1 this only sent GET, which
+// ones (or whatever a proxy says), so try POST and fall back to GET on any
+// non-401 failure. A GET on v3.25+ is a 200 HTML page, which the JSON parse
+// below rejects. Before v1.9.1 this only sent GET, which
 // is why SSO sign-in here never completed on v3.25+ servers.
 const REFRESH_FETCH_JS = `
   var refreshFetch = function(base) {
     var opts = { credentials: 'include', headers: { 'Accept': 'application/json' } };
     return fetch(base + '/api/auth/refresh', Object.assign({ method: 'POST' }, opts)).then(function(r) {
-      return r.status === 405 ? fetch(base + '/api/auth/refresh', Object.assign({ method: 'GET' }, opts)) : r;
+      return (r.ok || r.status === 401) ? r : fetch(base + '/api/auth/refresh', Object.assign({ method: 'GET' }, opts));
     });
   };
 `;

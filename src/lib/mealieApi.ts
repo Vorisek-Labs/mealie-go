@@ -626,18 +626,36 @@ export const api = {
   // Mealie v3.25.0 (#8200) removed `GET /api/auth/refresh` and made it a
   // POST -- announced as a breaking change for app developers. Every app
   // version before 1.9.1 still sent GET, so on v3.25+ the refresh silently
-  // 405'd and sessions died at TOKEN_TIME (default 48h). POST first, GET
-  // only on 405 for older servers. Deliberately NOT routed through
+  // failed and sessions died at TOKEN_TIME (default 48h). POST first, GET
+  // as the fallback for older servers. Deliberately NOT routed through
   // request(): that treats any 405 as a redirect downgrade and retries on
   // the other http/https scheme, which isn't what a 405 means here.
   refreshToken: async (): Promise<{ access_token: string }> => {
     const [serverUrl, token, proxyHeaders] = await Promise.all([getServerUrl(), getToken(), getProxyHeaders()]);
     const headers = { ...headersToRecord(proxyHeaders), Accept: 'application/json', Authorization: `Bearer ${token}` };
-    let res = await fetch(`${serverUrl}/api/auth/refresh`, { method: 'POST', headers });
-    if (res.status === 405) res = await fetch(`${serverUrl}/api/auth/refresh`, { method: 'GET', headers });
+    const readToken = async (r: Response): Promise<{ access_token: string } | null> => {
+      if (!r.ok) return null;
+      try {
+        const data = await r.json();
+        return typeof data?.access_token === 'string' ? data : null;
+      } catch {
+        return null;
+      }
+    };
+    const res = await fetch(`${serverUrl}/api/auth/refresh`, { method: 'POST', headers });
     if (res.status === 401) throw new Error('UNAUTHORIZED');
-    if (!res.ok) throw new Error(`${res.status}: ${await res.text().catch(() => res.statusText)}`);
-    return res.json();
+    const fromPost = await readToken(res);
+    if (fromPost) return fromPost;
+    // Pre-v3.25 servers answer the POST with 405 (both the GET-only API route
+    // and the SPA's static mount reject it), but a reverse proxy may say
+    // something else, so any non-401 failure tries GET. On v3.25+ a GET is
+    // answered 200 with the SPA's HTML shell (checked on a live v3.32.0
+    // server), so only a JSON body carrying access_token counts as success.
+    const legacy = await fetch(`${serverUrl}/api/auth/refresh`, { method: 'GET', headers });
+    if (legacy.status === 401) throw new Error('UNAUTHORIZED');
+    const fromGet = await readToken(legacy);
+    if (fromGet) return fromGet;
+    throw new Error(`refresh failed: POST ${res.status}, GET ${legacy.status}`);
   },
 
   // Favorites & ratings (per-user; distinct from the recipe's own aggregate rating)
