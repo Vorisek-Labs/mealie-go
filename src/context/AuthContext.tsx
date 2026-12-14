@@ -41,6 +41,11 @@ function refreshDue(token: string, lastRefreshAt: number): boolean {
   if (claims?.exp && claims?.iat && claims.exp > claims.iat) {
     return now >= claims.iat + (claims.exp - claims.iat) / 2;
   }
+  // Mealie before v3.25 signs tokens with exp only (no iat; checked at
+  // v2.0.0 and v3.0.0), so the lifetime is unknown: keep the old 6h cadence,
+  // and also refresh when under an hour is left, which covers a short
+  // TOKEN_TIME that the 6h timer alone would miss.
+  if (claims?.exp && claims.exp - now < 3600) return true;
   return Date.now() - lastRefreshAt >= FALLBACK_REFRESH_MS;
 }
 

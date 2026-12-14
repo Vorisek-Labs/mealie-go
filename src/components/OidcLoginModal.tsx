@@ -36,7 +36,7 @@ interface Props {
 // round of guessing blind.
 // Mealie v3.25.0 (#8200) turned /api/auth/refresh from GET into POST; the
 // GET is gone (405) on current servers and the POST is a 405 on older
-// ones, so try POST and fall back. Before v1.8.3 this only sent GET, which
+// ones, so try POST and fall back. Before v1.9.1 this only sent GET, which
 // is why SSO sign-in here never completed on v3.25+ servers.
 const REFRESH_FETCH_JS = `
   var refreshFetch = function(base) {

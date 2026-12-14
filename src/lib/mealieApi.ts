@@ -625,7 +625,7 @@ export const api = {
   //
   // Mealie v3.25.0 (#8200) removed `GET /api/auth/refresh` and made it a
   // POST -- announced as a breaking change for app developers. Every app
-  // version before 1.8.3 still sent GET, so on v3.25+ the refresh silently
+  // version before 1.9.1 still sent GET, so on v3.25+ the refresh silently
   // 405'd and sessions died at TOKEN_TIME (default 48h). POST first, GET
   // only on 405 for older servers. Deliberately NOT routed through
   // request(): that treats any 405 as a redirect downgrade and retries on

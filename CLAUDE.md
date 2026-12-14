@@ -477,7 +477,7 @@ empty filter string, same as the "no filter" default.
 
 ### SSO / OIDC login
 
-**Current state (v1.8.3, 2026-12-14) — read this first; the WebView history below is now the fallback.**
+**Current state (v1.9.1, 2026-12-14) — read this first; the WebView history below is now the fallback.**
 - **Primary path: Mealie's native-app OIDC flow in the system browser** (`lib/nativeOidc.ts`). The
   SSO button calls `getNativeOidcConfig()`; if the server answers, the app builds its own
   authorization-code + PKCE (S256) request with `state` and `nonce`, opens it with
@@ -566,7 +566,7 @@ same `get_current_user` path as any Bearer token — confirmed in source). Conne
 collapsed "Sign in with an API token instead?" section (mirrors the proxy-header pattern); the
 pasted token goes through `completeTokenSignIn()` (renamed from `handleOidcSuccess` — shared by
 the OIDC modal's success path, since both flows end the same way: a bearer token validated via
-`api.getSelf()`). (Before v1.8.3 the silent refresh swapped a pasted 5-year token for a short-lived
+`api.getSelf()`). (Before v1.9.1 the silent refresh swapped a pasted 5-year token for a short-lived
 one on older servers; it now skips `long_token` tokens entirely, and v3.25+ servers refuse that
 exchange anyway.)
 
@@ -744,7 +744,7 @@ Full audit done 2026-07-09 (see Build Status part 8). Summary of what to keep in
   Recipe fields like `orgURL` are editable by any group member and filled in by scrapers;
   `openURL` will hand any scheme (`intent:`, `tel:`, other apps' deep links) to the OS. Same rule
   for the OIDC `authorization_endpoint` (`nativeOidc.ts` checks it).
-- **Session handling (v1.8.3)**: launch only clears saved credentials on a real `401`; previously
+- **Session handling (v1.9.1)**: launch only clears saved credentials on a real `401`; previously
   any failure (offline, away from a LAN-only server) wiped the token and forced a re-login.
 - **Mealie security releases reviewed 2026-12-14 (v3.25–v3.33)**: v3.31.0 fixed ~20 advisories
   (cross-group/household IDOR, private-recipe disclosure, comment injection), v3.33.0 replaced
@@ -1341,7 +1341,7 @@ At the end of every session, commit all changes AND update the Current Build Sta
 
 **Session (latest) — 2026-12-14**
 
-### Session 2026-12-14 — native SSO, refresh fix for Mealie v3.25+, security review, v1.8.3
+### Session 2026-12-14 — native SSO, refresh fix for Mealie v3.25+, security review, v1.9.1
 - Trigger: a user asked for OIDC support. It already existed (v1.3.0–1.4.1), so the real question
   was why it looked missing. Reviewed every Mealie release since the last session (v3.25.0 →
   v3.33.0) against the v3.33.0 source. Found **Mealie v3.25.0 removed `GET /api/auth/refresh`**
@@ -1356,12 +1356,24 @@ At the end of every session, commit all changes AND update the Current Build Sta
   tokens. Launch no longer wipes credentials on non-401 failures.
 - Security: reviewed the ~20 advisories in v3.31.0 and the orjson fix in v3.33.0. All server-side;
   app-side notes added to the Security section.
-- **Parked work:** the uncommitted v1.9.0 changes found in the tree (AI import via
-  `/create/ai/stream`, sort/filter changes, a recipe source link; last touched 2026-10-04,
-  versionCode 36, never released) were committed as-is to branch **`wip/v1.9.0-ai-import`** so this
-  fix could ship without them. That branch needs `master` merged in, and its source-link button
-  needs the http(s)-only guard from the Security section. versionCode jumped to 37 here because 35
-  and 36 may already have gone to Play Console.
+- **v1.9.0 was released to Google Play but never committed or tagged on GitHub.** Its code (AI import
+  via `/create/ai/stream`, sort/filter changes, a recipe source link; versionCode 36) was found
+  uncommitted in the working tree. Ken confirmed it shipped, so it's now on `master` as commit
+  `ccecefd`, and this release is built on top of it as **v1.9.1 / versionCode 37**. The source-link
+  button got the http(s)-only guard (`e58925b`). **Lesson: always commit and tag what goes to
+  Play**, otherwise the next session can build from a tree that's behind what users have.
+- **Backward compatibility (Ken: "not everyone is diligent about updating"), checked against
+  Mealie's source at v2.0.0, v3.0.0 and v3.33.0:**
+  - Refresh: POST, then GET on 405. Pre-v3.25 servers 405 the POST (GET-only route), then GET works.
+  - Refresh timing: pre-v3.25 tokens have `exp` but no `iat`, so the app keeps the old 6h cadence,
+    plus a refresh whenever under an hour is left.
+  - SSO: the native routes 404 before v3.23, so `getNativeOidcConfig` returns null (any non-OK or
+    non-JSON answer does too) and the button opens the WebView as before. The redirect-URI hint
+    only shows on servers that have the native routes.
+  - Servers v3.23+ whose admin hasn't registered the redirect URI: the provider shows an error, the
+    user closes it, and the alert offers in-app sign-in. One extra step, not a dead end.
+  - v1.9.0's own code: AI import falls back or reports "unsupported" on pre-v3.23 servers; URL import
+    falls back to the plain route on pre-v3.13.
 - `npx tsc --noEmit` clean. Prebuild was needed (new native modules + `scheme`); the intent filter
   for the scheme is in the generated manifest. **No device connected — not run on-device, and the
   two new native modules haven't been exercised under R8.** To verify: SSO button opens Custom

@@ -73,9 +73,16 @@ export async function signInWithNativeOidc(
     return { type: 'error', message: `Unexpected authorization endpoint: ${config.authorization_endpoint.slice(0, 100)}` };
   }
 
-  const result = await WebBrowser.openAuthSessionAsync(authUrl, OIDC_NATIVE_REDIRECT_URI, {
-    showInRecents: true,
-  });
+  let result: WebBrowser.WebBrowserAuthSessionResult;
+  try {
+    result = await WebBrowser.openAuthSessionAsync(authUrl, OIDC_NATIVE_REDIRECT_URI, {
+      showInRecents: true,
+    });
+  } catch (e) {
+    // No browser that can host the session (some de-Googled phones). The
+    // caller offers the in-app WebView instead.
+    return { type: 'error', message: `browser: ${e instanceof Error ? e.message : String(e)}` };
+  }
   if (result.type !== 'success' || !result.url) return { type: 'cancelled' };
 
   const params = parseQuery(result.url);

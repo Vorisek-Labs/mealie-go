@@ -34,6 +34,7 @@ export default function ConnectScreen() {
   // than hiding them on a network hiccup or an older server without this route.
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
   const [showOidcModal, setShowOidcModal] = useState(false);
+  const [nativeOidcAvailable, setNativeOidcAvailable] = useState(false);
   const [showApiTokenSection, setShowApiTokenSection] = useState(false);
   const [apiToken, setApiToken] = useState('');
   const usernameRef = useRef<TextInput>(null);
@@ -57,7 +58,13 @@ export default function ConnectScreen() {
       setAppInfo(null);
       return;
     }
-    setAppInfo(await getAppInfo(trimmed, proxyHeaders.filter(h => h.name.trim())));
+    const active = proxyHeaders.filter(h => h.name.trim());
+    const info = await getAppInfo(trimmed, active);
+    setAppInfo(info);
+    // Only servers with Mealie's native OIDC routes (v3.23.0+) use the app
+    // redirect URI, so the admin hint is shown for those alone. Older
+    // servers keep the in-app WebView sign-in exactly as before.
+    setNativeOidcAvailable(info?.enableOidc ? (await getNativeOidcConfig(trimmed, active)) !== null : false);
   };
 
   const selectServer = (url: string) => {
@@ -194,7 +201,7 @@ export default function ConnectScreen() {
     }
     const activeProxyHeaders = proxyHeaders.filter(h => h.name.trim());
     setLoading(true);
-    let config;
+    let config: Awaited<ReturnType<typeof getNativeOidcConfig>> = null;
     try {
       config = await getNativeOidcConfig(url, activeProxyHeaders);
     } finally {
@@ -384,7 +391,7 @@ export default function ConnectScreen() {
               <Text style={styles.oidcButtonText}>{t('connect.oidcButton', { provider: appInfo.oidcProviderName || 'SSO' })}</Text>
             </TouchableOpacity>
           )}
-          {appInfo?.enableOidc && (
+          {appInfo?.enableOidc && nativeOidcAvailable && (
             <Text style={styles.proxyHint} selectable>
               {t('connect.oidcRedirectHint', { uri: OIDC_NATIVE_REDIRECT_URI })}
             </Text>
