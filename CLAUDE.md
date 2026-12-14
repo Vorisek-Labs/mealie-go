@@ -1418,6 +1418,9 @@ At the end of every session, commit all changes AND update the Current Build Sta
 - Added a ✕ to the saved-server dropdown to remove a server (Ken: "we need a way to remove
   servers"). Tested on-device by removing the mock server's entry: the removal persists across a
   restart, and tapping a row still selects it. Ken's phone is signed back into his own server.
+- **Released v1.9.1 / versionCode 37 to GitHub** (tag `v1.9.1`, APK attached, notes also cover the
+  Play-only v1.9.0). `v1.9.0` was tagged retroactively on `05805ce`, with no GitHub release since
+  there's no APK of that exact build. Ken uploads the AAB to Play Console.
 
 **Session — 2026-09-14**
 
