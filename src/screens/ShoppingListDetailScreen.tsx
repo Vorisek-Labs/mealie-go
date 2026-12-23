@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, FlatList, Modal, StyleSheet, Text,
+  ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, StyleSheet, Text,
   TextInput, TouchableOpacity, View, ScrollView,
 } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -294,8 +294,10 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
     );
   };
 
+  // Edge-to-edge Android doesn't resize for the keyboard, so make room for it here;
+  // otherwise it covers the add bar.
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView style={styles.container} behavior="padding">
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Text style={styles.back}>‹</Text>
@@ -402,7 +404,6 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
               ))}
             </>
           )}
-          <View style={{ height: 80 }} />
         </ScrollView>
       )}
 
@@ -565,7 +566,7 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
           </TouchableOpacity>
         </View>
       </Modal>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -591,7 +592,7 @@ const useStyles = makeStyles((colors) => StyleSheet.create({
   clearFilterRow: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
   clearFilterText: { fontSize: typography.size.sm, color: colors.primary, fontWeight: typography.weight.medium },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
-  list: { paddingBottom: 80 },
+  list: { paddingBottom: spacing.md },
   labelHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.sm, gap: spacing.sm, backgroundColor: colors.background },
   labelDot: { width: 8, height: 8, borderRadius: 4 },
   labelName: { fontSize: typography.size.sm, fontWeight: typography.weight.semibold, color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5 },
@@ -604,7 +605,7 @@ const useStyles = makeStyles((colors) => StyleSheet.create({
   itemQty: { fontSize: typography.size.sm, color: colors.textSecondary },
   possibleMatchIcon: { fontSize: typography.size.md, color: colors.warning, fontWeight: typography.weight.bold },
   divider: { fontSize: typography.size.sm, fontWeight: typography.weight.semibold, color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, backgroundColor: colors.background },
-  addBar: { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', gap: spacing.sm, padding: spacing.sm, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border },
+  addBar: { flexDirection: 'row', gap: spacing.sm, padding: spacing.sm, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border },
   addQtyInput: { width: 52, backgroundColor: colors.surfaceElevated, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: spacing.sm, fontSize: typography.size.md, color: colors.textPrimary, borderWidth: 1, borderColor: colors.border, textAlign: 'center' },
   addInput: { flex: 1, backgroundColor: colors.surfaceElevated, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, fontSize: typography.size.md, color: colors.textPrimary, borderWidth: 1, borderColor: colors.border },
   addSubmit: { backgroundColor: colors.primary, borderRadius: radius.md, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center' },

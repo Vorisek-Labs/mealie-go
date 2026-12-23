@@ -230,8 +230,8 @@ export default function RecipeEditScreen({ navigation, route }: Props) {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={80}
+      behavior="padding"
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 0}
     >
       <View style={styles.topBar}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
