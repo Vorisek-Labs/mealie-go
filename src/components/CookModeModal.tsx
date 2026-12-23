@@ -119,6 +119,7 @@ export default function CookModeModal({ visible, onClose, recipeName, steps, tra
         onClose={onClose}
         recipeName={recipeName}
         steps={steps}
+        transformStepText={transformStepText}
         ingredientLines={ingredientLines}
       />
     </Modal>
