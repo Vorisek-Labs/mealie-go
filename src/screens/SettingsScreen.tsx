@@ -10,6 +10,8 @@ import {
   DEFAULT_SORT, getDefaultSortPreference, setDefaultSortPreference, sortOption,
 } from '../lib/recipeSort';
 import type { RecipeSort } from '../lib/recipeSort';
+import { getStepPhotosPreference, setStepPhotosPreference } from '../lib/stepPhotos';
+import type { StepPhotosPreference } from '../lib/stepPhotos';
 import RecipeSortModal from '../components/RecipeSortModal';
 import { navigateToGuide } from '../navigation/navigateToGuide';
 import { SUPPORTED_LANGUAGES, setLanguage } from '../i18n';
@@ -23,6 +25,11 @@ const THEME_CHOICES: { value: ThemePreference; labelKey: string }[] = [
   { value: 'dark', labelKey: 'settings.themeDark' },
 ];
 
+const STEP_PHOTO_CHOICES: { value: StepPhotosPreference; labelKey: string }[] = [
+  { value: 'show', labelKey: 'settings.stepPhotosShow' },
+  { value: 'hide', labelKey: 'settings.stepPhotosHide' },
+];
+
 export default function SettingsScreen() {
   const styles = useStyles();
   const { t, i18n } = useTranslation();
@@ -30,11 +37,13 @@ export default function SettingsScreen() {
   const { preference, setPreference } = useTheme();
   const navigation = useNavigation();
   const [unitSystem, setUnitSystem] = useState<UnitSystemPreference>('original');
+  const [stepPhotos, setStepPhotos] = useState<StepPhotosPreference>('show');
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const [defaultSort, setDefaultSort] = useState<RecipeSort>(DEFAULT_SORT);
   const [showSortPicker, setShowSortPicker] = useState(false);
 
   useEffect(() => { getUnitSystemPreference().then(setUnitSystem); }, []);
+  useEffect(() => { getStepPhotosPreference().then(setStepPhotos); }, []);
   useEffect(() => { getDefaultSortPreference().then(setDefaultSort); }, []);
 
   const chooseDefaultSort = async (sort: RecipeSort) => {
@@ -45,6 +54,11 @@ export default function SettingsScreen() {
   const chooseUnitSystem = async (pref: UnitSystemPreference) => {
     setUnitSystem(pref);
     await setUnitSystemPreference(pref);
+  };
+
+  const chooseStepPhotos = async (pref: StepPhotosPreference) => {
+    setStepPhotos(pref);
+    await setStepPhotosPreference(pref);
   };
 
   const chooseLanguage = async (code: LanguageCode) => {
@@ -125,6 +139,24 @@ export default function SettingsScreen() {
                   {t('settings.metric')}
                 </Text>
               </TouchableOpacity>
+            </View>
+          </View>
+          <View style={styles.prefRow}>
+            <Text style={styles.prefLabel}>{t('settings.stepPhotos')}</Text>
+            <View style={styles.segmented}>
+              {STEP_PHOTO_CHOICES.map(({ value, labelKey }) => (
+                <TouchableOpacity
+                  key={value}
+                  style={[styles.segment, stepPhotos === value && styles.segmentActive]}
+                  onPress={() => chooseStepPhotos(value)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: stepPhotos === value }}
+                >
+                  <Text style={[styles.segmentText, stepPhotos === value && styles.segmentTextActive]}>
+                    {t(labelKey)}
+                  </Text>
+                </TouchableOpacity>
+              ))}
             </View>
           </View>
           <TouchableOpacity style={styles.prefRow} onPress={() => setShowSortPicker(true)}>

@@ -18,6 +18,7 @@ import type { ViewableImage } from '../components/ImageViewerModal';
 import CookModeModal from '../components/CookModeModal';
 import StepContent from '../components/StepContent';
 import { stepTextOnly } from '../lib/stepContent';
+import { getStepPhotosPreference } from '../lib/stepPhotos';
 import { displayCookTime, formatTimeText } from '../lib/timeEstimate';
 import {
   convertToMetric, convertInstructionTemperatures, scaleFreeformIngredientText,
@@ -133,6 +134,7 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
     asset => setRecipe(prev => prev ? { ...prev, assets: [...prev.assets, asset] } : prev),
   );
   const [unitSystem, setUnitSystem] = useState<UnitSystemPreference>('original');
+  const [collapsePhotos, setCollapsePhotos] = useState(false);
 
   const [servings, setServings] = useState(1);
   const [originalServings, setOriginalServings] = useState(1);
@@ -257,6 +259,9 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   useEffect(() => { getUnitSystemPreference().then(setUnitSystem); }, []);
+  useFocusEffect(useCallback(() => {
+    getStepPhotosPreference().then(p => setCollapsePhotos(p === 'hide'));
+  }, []));
 
   const toggleUnitSystem = async () => {
     const next = unitSystem === 'metric' ? 'original' : 'metric';
@@ -711,6 +716,7 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
                       textStyle={styles.stepText}
                       transformText={transformStepText}
                       onPressImage={setViewerImage}
+                      collapsePhotos={collapsePhotos}
                     />
                   </View>
                 </View>
@@ -922,6 +928,7 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
         recipeName={recipe.name}
         steps={cookModeSteps}
         transformStepText={transformStepText}
+        collapsePhotos={collapsePhotos}
         ingredientLines={ingredientDisplayLines.map((text, i) => ({ text, title: recipe.recipeIngredient[i]?.title ?? undefined }))}
       />
 
