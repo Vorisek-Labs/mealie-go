@@ -18,12 +18,13 @@ interface Props {
   steps: CookModeStep[];
   transformStepText?: (text: string) => string;
   ingredientLines: { text: string; title?: string }[];
+  collapsePhotos?: boolean;
 }
 
 // Rendered only while `visible`, so the wake-lock (via useKeepAwake below)
 // is held for exactly as long as Cook Mode is actually on screen and
 // released the moment it unmounts.
-function CookModeContent({ onClose, recipeName, steps, transformStepText, ingredientLines }: Omit<Props, 'visible'>) {
+function CookModeContent({ onClose, recipeName, steps, transformStepText, ingredientLines, collapsePhotos }: Omit<Props, 'visible'>) {
   const styles = useStyles();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -80,7 +81,14 @@ function CookModeContent({ onClose, recipeName, steps, transformStepText, ingred
           <Text style={styles.stepCounter}>{t('cookMode.stepCounter', { current: stepIndex + 1, total })}</Text>
           <ScrollView style={styles.stepScroll} contentContainerStyle={styles.stepScrollContent}>
             {step.title ? <Text style={styles.stepTitle}>{step.title}</Text> : null}
-            <StepContent text={step.text} textStyle={styles.stepText} transformText={transformStepText} />
+            {/* Keyed by step, so opening one step's photos doesn't open the next step's. */}
+            <StepContent
+              key={stepIndex}
+              text={step.text}
+              textStyle={styles.stepText}
+              transformText={transformStepText}
+              collapsePhotos={collapsePhotos}
+            />
           </ScrollView>
 
           <View style={[styles.navBar, { paddingBottom: spacing.md + insets.bottom }]}>
@@ -105,7 +113,7 @@ function CookModeContent({ onClose, recipeName, steps, transformStepText, ingred
   );
 }
 
-export default function CookModeModal({ visible, onClose, recipeName, steps, transformStepText, ingredientLines }: Props) {
+export default function CookModeModal({ visible, onClose, recipeName, steps, transformStepText, ingredientLines, collapsePhotos }: Props) {
   // Reset back to step 1 each time Cook Mode is (re)opened.
   const [key, setKey] = useState(0);
   useEffect(() => { if (visible) setKey(k => k + 1); }, [visible]);
@@ -119,7 +127,9 @@ export default function CookModeModal({ visible, onClose, recipeName, steps, tra
         onClose={onClose}
         recipeName={recipeName}
         steps={steps}
+        transformStepText={transformStepText}
         ingredientLines={ingredientLines}
+        collapsePhotos={collapsePhotos}
       />
     </Modal>
   );

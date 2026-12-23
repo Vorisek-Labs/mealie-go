@@ -3,7 +3,7 @@
     "name": "Mealie Go",
     "slug": "mealie-go",
     "scheme": "com.voriseklabs.mealiego",
-    "version": "1.10.0",
+    "version": "1.10.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -20,7 +20,7 @@
         "backgroundColor": "#0F0D0A"
       },
       "package": "com.voriseklabs.mealiego",
-      "versionCode": 38,
+      "versionCode": 39,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW"
