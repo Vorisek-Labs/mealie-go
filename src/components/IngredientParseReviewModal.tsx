@@ -17,6 +17,9 @@ const CONFIDENCE_THRESHOLD = 0.85;
 interface Props {
   visible: boolean;
   ingredientLines: string[];
+  // Same order as `ingredientLines`: what each row must keep through parsing,
+  // since the parser returns neither its section heading nor its original id.
+  ingredientSources: Pick<RecipeIngredient, 'title' | 'referenceId'>[];
   onCancel: () => void;
   onComplete: (result: RecipeIngredient[]) => void;
 }
@@ -47,7 +50,7 @@ type PickerField = 'food' | 'unit';
 // reorder-and-confirm pass over everything before saving. Reordering uses
 // up/down buttons rather than drag gestures (no new native dependency),
 // same end result as Mealie's drag-to-reorder step.
-export default function IngredientParseReviewModal({ visible, ingredientLines, onCancel, onComplete }: Props) {
+export default function IngredientParseReviewModal({ visible, ingredientLines, ingredientSources, onCancel, onComplete }: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [phase, setPhase] = useState<Phase>('loading');
@@ -73,7 +76,7 @@ export default function IngredientParseReviewModal({ visible, ingredientLines, o
           )
           .map(({ i }) => i);
         setParsed(result);
-        setResolved(result.map(p => p.ingredient));
+        setResolved(result.map((p, i) => ({ ...p.ingredient, ...ingredientSources[i] })));
         setReviewQueue(needsReview);
         setPhase(needsReview.length > 0 ? 'review' : 'reorder');
       })
@@ -105,7 +108,7 @@ export default function IngredientParseReviewModal({ visible, ingredientLines, o
     if (!accept) {
       const original = parsed[currentIdx]?.input ?? '';
       setResolved(prev => prev.map((ing, i) => i === currentIdx
-        ? { note: original, originalText: original, disableAmount: true }
+        ? { note: original, originalText: original, disableAmount: true, title: ing.title, referenceId: ing.referenceId }
         : ing
       ));
     } else {

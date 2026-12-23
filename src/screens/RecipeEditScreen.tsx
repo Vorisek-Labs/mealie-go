@@ -13,7 +13,9 @@ import { ChipSection } from '../components/RecipeFilterModal';
 import { api, recipeAssetUrl, recipeImageSource } from '../lib/mealieApi';
 import { formatTimeText } from '../lib/timeEstimate';
 import { colors, radius, spacing, typography } from '../theme';
-import type { Recipe, RecipeIngredient, RecipeTag, RecipeCategory, RecipeTool } from '../types';
+import type {
+  Recipe, RecipeIngredient, RecipeInstruction, RecipeNote, RecipeTag, RecipeCategory, RecipeTool,
+} from '../types';
 import type { RecipesStackParams } from '../navigation/RootNavigator';
 
 type Props = {
@@ -31,9 +33,13 @@ type Props = {
 // "Sauce"), rendered directly above that row -- not a separate divider
 // type. `undefined` means no title editor shown for this row; `''` means
 // shown but not yet typed.
-type IngDraft = { key: string; text: string; parsed?: RecipeIngredient; title?: string };
-type StepDraft = { key: string; title: string; text: string };
-type NoteDraft = { key: string; title: string; text: string };
+// `referenceId` is what a step's ingredient links point at, so it has to survive
+// editing and parsing. `original` on steps and notes carries the fields this
+// editor doesn't show (ids, links, durations, summary): PUT replaces the whole
+// recipe, so anything not sent back is deleted.
+type IngDraft = { key: string; text: string; parsed?: RecipeIngredient; title?: string; referenceId?: string };
+type StepDraft = { key: string; title: string; text: string; original?: RecipeInstruction };
+type NoteDraft = { key: string; title: string; text: string; original?: RecipeNote };
 
 function uid() {
   return `${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -117,17 +123,20 @@ export default function RecipeEditScreen({ navigation, route }: Props) {
             text: isStructured ? formatIngredientPreview(ing) : (ing.display ?? ing.originalText ?? ing.note ?? ''),
             parsed: isStructured ? ing : undefined,
             title: ing.title ?? undefined,
+            referenceId: ing.referenceId ?? undefined,
           };
         }));
         setSteps(r.recipeInstructions.map((step, i) => ({
           key: `s${i}`,
           title: step.title ?? '',
           text: step.text,
+          original: step,
         })));
         setNotes(r.notes.map((note, i) => ({
           key: `n${i}`,
           title: note.title,
           text: note.text,
+          original: note,
         })));
         const [tagData, catData, toolData] = await Promise.all([
           api.getTags().catch(() => ({ items: [] })),
@@ -176,13 +185,14 @@ export default function RecipeEditScreen({ navigation, route }: Props) {
           .map(i => ({
             ...(i.parsed ?? { note: i.text.trim(), originalText: i.text.trim(), disableAmount: true }),
             title: i.title?.trim() || undefined,
+            referenceId: i.referenceId ?? i.parsed?.referenceId,
           })),
         recipeInstructions: steps
           .filter(s => s.text.trim())
-          .map(s => ({ title: s.title.trim() || undefined, text: s.text.trim() })),
+          .map(s => ({ ...s.original, title: s.title.trim() || undefined, text: s.text.trim() })),
         notes: notes
           .filter(n => n.title.trim() || n.text.trim())
-          .map(n => ({ title: n.title.trim(), text: n.text.trim() })),
+          .map(n => ({ ...n.original, title: n.title.trim(), text: n.text.trim() })),
       });
       // Mealie regenerates the slug when the name changes, so the
       // RecipeDetail screen underneath still holds the old, now-404 slug.
@@ -200,6 +210,8 @@ export default function RecipeEditScreen({ navigation, route }: Props) {
       setSaving(false);
     }
   };
+
+  const parseRows = ingredients.filter(i => i.text.trim());
 
   if (loading) {
     return (
@@ -601,13 +613,16 @@ export default function RecipeEditScreen({ navigation, route }: Props) {
 
       <IngredientParseReviewModal
         visible={showParseModal}
-        ingredientLines={ingredients.map(i => i.text).filter(text => text.trim())}
+        ingredientLines={parseRows.map(i => i.text)}
+        ingredientSources={parseRows.map(i => ({ title: i.title, referenceId: i.referenceId }))}
         onCancel={() => setShowParseModal(false)}
         onComplete={result => {
           setIngredients(result.map(ing => ({
             key: uid(),
             text: formatIngredientPreview(ing),
             parsed: ing.disableAmount ? undefined : ing,
+            title: ing.title,
+            referenceId: ing.referenceId,
           })));
           setShowParseModal(false);
         }}
