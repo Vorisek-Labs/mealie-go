@@ -388,7 +388,7 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
       ) : activeRecipeFilter && unchecked.length === 0 && checked.length === 0 ? (
         <EmptyState icon="🍽" title={t('shopping.recipeFilterEmptyTitle')} subtitle={t('shopping.recipeFilterEmptySubtitle')} />
       ) : (
-        <ScrollView contentContainerStyle={styles.list} style={{ flex: 1 }}>
+        <ScrollView contentContainerStyle={styles.list} style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
           {hasLabels ? (
             groups.map((group, gi) => (
               <View key={gi}>
@@ -485,6 +485,7 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
             <ActivityIndicator color={colors.primary} style={{ marginTop: spacing.lg }} />
           ) : (
             <FlatList
+              keyboardShouldPersistTaps="handled"
               data={recipeResults}
               keyExtractor={r => r.id}
               contentContainerStyle={addRecipesStyles.resultsList}

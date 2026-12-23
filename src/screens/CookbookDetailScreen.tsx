@@ -140,6 +140,7 @@ export default function CookbookDetailScreen({ navigation, route }: Props) {
         />
       ) : (
         <FlatList
+          keyboardShouldPersistTaps="handled"
           data={recipes}
           keyExtractor={item => item.id}
           onRefresh={refresh}

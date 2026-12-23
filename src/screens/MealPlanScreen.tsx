@@ -316,6 +316,7 @@ export default function MealPlanScreen() {
                 <ActivityIndicator color={colors.primary} style={{ marginTop: spacing.lg }} />
               ) : (
                 <FlatList
+                  keyboardShouldPersistTaps="handled"
                   data={searchResults}
                   keyExtractor={r => r.id}
                   contentContainerStyle={addStyles.resultsList}

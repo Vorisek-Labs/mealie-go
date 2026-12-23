@@ -188,7 +188,7 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
       // real quantity to work with.
       if (!ing.quantity) {
         const structuredParts = [
-          ing.unit?.abbreviation ?? ing.unit?.name ?? '',
+          ing.unit?.abbreviation || ing.unit?.name || '',
           ing.food?.name ?? '',
         ].filter(Boolean);
         const rawText = ing.display ?? ing.originalText ?? (
@@ -519,7 +519,7 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {imgSrc ? (
           // Tap to see the whole image — the hero is cropped (`cover`), so the
           // full picture isn't visible anywhere else in the app.

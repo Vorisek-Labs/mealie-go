@@ -83,7 +83,7 @@ export default function RecipeFilterModal({ visible, loading, options, filters, 
             <ActivityIndicator color={colors.primary} />
           </View>
         ) : (
-          <ScrollView contentContainerStyle={styles.scroll}>
+          <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
             <ChipSection
               label={t('filterModal.categories')}
               options={options.categories.map(c => ({ value: c.slug, name: c.name }))}

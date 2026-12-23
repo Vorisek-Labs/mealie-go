@@ -33,10 +33,20 @@ export function formatIngredientPreview(ing: RecipeIngredient): string {
   if (ing.disableAmount) return ing.display ?? ing.originalText ?? ing.note ?? '';
   return [
     ing.quantity != null ? formatQty(ing.quantity) : '',
-    ing.unit?.abbreviation ?? ing.unit?.name ?? '',
+    ing.unit?.abbreviation || ing.unit?.name || '',
     ing.food?.name ?? '',
-    ing.note ? `(${ing.note})` : '',
+    ing.note ? (ing.unit || ing.food ? `(${ing.note})` : ing.note) : '',
   ].filter(Boolean).join(' ');
+}
+
+// Mealie rejects the whole recipe if a food or unit has no id, meaning it isn't
+// in its database. When one is accepted without being resolved, move its words
+// into the note so the recipe saves and nothing the user wrote is lost.
+export function unmatchedToNote(ing: RecipeIngredient): RecipeIngredient {
+  const unit = ing.unit?.id ? ing.unit : undefined;
+  const food = ing.food?.id ? ing.food : undefined;
+  const words = [unit ? '' : ing.unit?.name, food ? '' : ing.food?.name].filter(Boolean).join(' ');
+  return { ...ing, unit, food, note: [words, ing.note].filter(Boolean).join(', ') };
 }
 
 type Phase = 'loading' | 'review' | 'reorder' | 'error';
@@ -114,7 +124,7 @@ export default function IngredientParseReviewModal({ visible, ingredientLines, i
         : ing
       ));
     } else {
-      setResolved(prev => prev.map((ing, i) => i === currentIdx ? { ...ing, disableAmount: false } : ing));
+      setResolved(prev => prev.map((ing, i) => i === currentIdx ? { ...unmatchedToNote(ing), disableAmount: false } : ing));
     }
     const nextPos = reviewPos + 1;
     if (nextPos >= reviewQueue.length) {

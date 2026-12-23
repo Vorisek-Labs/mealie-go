@@ -220,6 +220,7 @@ export default function RecipesScreen({ navigation }: Props) {
         />
       ) : (
         <FlatList
+          keyboardShouldPersistTaps="handled"
           data={displayedRecipes}
           keyExtractor={item => item.id}
           renderItem={({ item }) => (

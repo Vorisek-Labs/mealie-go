@@ -169,6 +169,7 @@ export default function RecipeSuggestionsScreen({ navigation }: Props) {
             <EmptyState icon="🥕" title={t('suggestions.emptyResultsTitle')} subtitle={t('suggestions.emptyResultsSubtitle')} />
           ) : (
             <FlatList
+              keyboardShouldPersistTaps="handled"
               data={results}
               keyExtractor={item => item.recipe.id}
               contentContainerStyle={styles.resultsList}

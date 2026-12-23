@@ -107,7 +107,7 @@ export default function FoodOrUnitPicker<T extends PickableItem>({
         {loading ? (
           <ActivityIndicator color={colors.primary} style={{ marginTop: spacing.lg }} />
         ) : (
-          <ScrollView contentContainerStyle={styles.resultsList}>
+          <ScrollView contentContainerStyle={styles.resultsList} keyboardShouldPersistTaps="handled">
             {results.map(item => (
               <TouchableOpacity
                 key={item.id ?? item.name}
