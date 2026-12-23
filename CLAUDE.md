@@ -91,6 +91,7 @@ MealieGo/
     ├── lib/
     │   ├── mealieApi.ts           ← Mealie API client: login(), api.*, recipeImageSource()
     │   ├── localDate.ts           ← localIsoDate(): YYYY-MM-DD in the device's timezone (never toISOString() for meal plan dates)
+    │   ├── stepContent.ts         ← splits step text into text + embedded images (token only goes to the user's own server)
     │   ├── unitConversion.ts      ← client-side metric⇄original ingredient/temperature conversion
     │   └── onboarding.ts          ← device-level "has seen welcome screen" flag (AsyncStorage)
     ├── context/
@@ -365,10 +366,13 @@ from `mealieApi.ts` which returns `{ uri, headers }` for the Image source prop �
 |---|---|---|
 | GET | `/api/users/{userId}/favorites` | Returns `{ ratings: [{ recipeId, rating, isFavorite }] }` |
 | POST/DELETE | `/api/users/{userId}/favorites/{slug}` | Add/remove favorite |
+| GET | `/api/users/self/ratings/{recipeId}` | The user's own rating. 404 = not rated |
+| POST | `/api/users/{userId}/ratings/{slug}` | Body: `{ rating }`. 0 clears it; null means "leave unchanged" |
 
-Note: `recipe.rating` (used by the existing star-rating UI via `PUT /api/recipes/{slug}`) is a
-separate, older field from the per-user favorites/ratings system above. Left as-is since it's
-shipped and working — don't conflate the two without testing against a live server first.
+`recipe.rating` is the average of all users' ratings and can't be written through
+`PUT /api/recipes/{slug}`: Mealie recalculates it on save (`calculate_rating` in
+`mealie/db/models/recipe/recipe.py`, checked at v2.0.0 and v3.33.0). The star UI did exactly that
+until issue #3, so ratings never saved. It now reads and writes the user's own rating.
 
 ### Share Links (public, no-login recipe view)
 | Method | Path | Notes |
@@ -2424,9 +2428,8 @@ All source files scaffolded and ready for `npm install + prebuild`:
   query-builder that newer Mealie cookbooks use to auto-populate recipes
 - Unit system toggle only recognizes common US customary units (tsp/tbsp/cup/oz/lb/etc.) converted
   to metric — no true UK-imperial distinction, and unrecognized units pass through unchanged
-- Star rating still uses the older `recipe.rating` field via full recipe PUT, not the newer
-  per-user `/api/users/{id}/ratings/{slug}` endpoint used by favorites — works but is a different
-  mechanism than favorites; left alone since it's shipped and not reported broken
+- Step text renders embedded images but no other markdown/HTML (`src/lib/stepContent.ts`), and the
+  PDF export leaves step images out
 
 ---
 

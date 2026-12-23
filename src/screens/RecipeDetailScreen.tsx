@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, Alert, Image, Linking, Modal, ScrollView, Share,
   StyleSheet, Text, TextInput, TouchableOpacity, View,
@@ -16,6 +16,8 @@ import ImageViewerModal from '../components/ImageViewerModal';
 import { promptSaveOrShare } from '../lib/saveFile';
 import type { ViewableImage } from '../components/ImageViewerModal';
 import CookModeModal from '../components/CookModeModal';
+import StepContent from '../components/StepContent';
+import { stepTextOnly } from '../lib/stepContent';
 import { displayCookTime, formatTimeText } from '../lib/timeEstimate';
 import {
   convertToMetric, convertInstructionTemperatures, scaleFreeformIngredientText,
@@ -65,7 +67,7 @@ function buildRecipePdfHtml(recipe: Recipe, imageTag: string): string {
     .map(ing => `<li>${escapeHtml(ing.display ?? ing.originalText ?? '')}</li>`)
     .join('');
   const steps = recipe.recipeInstructions
-    .map((step, i) => `<li><strong>${i + 1}.</strong> ${step.title ? `<strong>${escapeHtml(step.title)}</strong> — ` : ''}${escapeHtml(step.text)}</li>`)
+    .map((step, i) => `<li><strong>${i + 1}.</strong> ${step.title ? `<strong>${escapeHtml(step.title)}</strong> — ` : ''}${escapeHtml(stepTextOnly(step.text))}</li>`)
     .join('');
   const notes = recipe.notes
     .map(n => `<div class="note">${n.title ? `<strong>${escapeHtml(n.title)}</strong><br/>` : ''}${escapeHtml(n.text)}</div>`)
@@ -136,6 +138,8 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
   const [commentSending, setCommentSending] = useState(false);
 
   const [rating, setRating] = useState(0);
+  // Bumped on every tap, so a slow initial lookup can't overwrite a new rating.
+  const ratingEdits = useRef(0);
 
   const [showShareModal, setShowShareModal] = useState(false);
   const [shareTokens, setShareTokens] = useState<RecipeShareToken[]>([]);
@@ -209,11 +213,9 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
 
   const cookModeSteps = useMemo(() => {
     if (!recipe) return [];
-    return recipe.recipeInstructions.map(step => ({
-      title: step.title,
-      text: unitSystem === 'metric' ? convertInstructionTemperatures(step.text) : step.text,
-    }));
-  }, [recipe, unitSystem]);
+    return recipe.recipeInstructions.map(step => ({ title: step.title, text: step.text }));
+  }, [recipe]);
+  const transformStepText = unitSystem === 'metric' ? convertInstructionTemperatures : undefined;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -228,7 +230,12 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
       const base = data.recipeServings || data.recipeYieldQuantity || 1;
       setOriginalServings(base);
       setServings(base);
-      setRating(data.rating ?? 0);
+      // The stars show and set the user's own rating, like Mealie's web app.
+      // `data.rating` is everyone's average. Not worth failing the page over.
+      const editsBefore = ratingEdits.current;
+      api.getOwnRating(data.id)
+        .then(own => { if (ratingEdits.current === editsBefore) setRating(own); })
+        .catch(() => {});
     } catch (e) {
       setError(e instanceof Error ? e.message : t('recipeDetail.genericLoadError'));
     } finally {
@@ -270,13 +277,15 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
   }, [activeTab, loadComments]);
 
   const handleRate = async (star: number) => {
-    if (!recipe) return;
+    if (!recipe || !user) return;
     const newRating = star === rating ? 0 : star;
+    ratingEdits.current += 1;
     setRating(newRating);
     try {
-      await api.updateRecipe(slug, { ...recipe, rating: newRating });
-    } catch {
+      await api.setOwnRating(user.id, recipe.slug, newRating);
+    } catch (e) {
       setRating(rating);
+      Alert.alert(t('common.error'), e instanceof Error ? e.message : undefined);
     }
   };
 
@@ -692,9 +701,12 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
                   </View>
                   <View style={styles.stepContent}>
                     {step.title ? <Text style={styles.stepTitle}>{step.title}</Text> : null}
-                    <Text style={styles.stepText}>
-                      {unitSystem === 'metric' ? convertInstructionTemperatures(step.text) : step.text}
-                    </Text>
+                    <StepContent
+                      text={step.text}
+                      textStyle={styles.stepText}
+                      transformText={transformStepText}
+                      onPressImage={setViewerImage}
+                    />
                   </View>
                 </View>
               ))}
@@ -904,6 +916,7 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
         onClose={() => setShowCookMode(false)}
         recipeName={recipe.name}
         steps={cookModeSteps}
+        transformStepText={transformStepText}
         ingredientLines={ingredientDisplayLines.map((text, i) => ({ text, title: recipe.recipeIngredient[i]?.title ?? undefined }))}
       />
 

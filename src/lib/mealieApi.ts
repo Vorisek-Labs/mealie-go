@@ -639,14 +639,24 @@ export async function exchangeNativeOidcCode(
 // Media endpoints take the recipe UUID (recipe.id), NOT the slug —
 // passing a slug returns a 422 UUID-parse error from the server.
 // `version` busts the RN Image cache after a new image is uploaded.
-export function recipeImageUrl(serverUrl: string, recipeId: string, version?: string): string {
-  const base = `${serverUrl}/api/media/recipes/${recipeId}/images/original.webp`;
+//
+// Mealie writes three files per recipe image: tiny (300x300 crop), min (up to
+// 1024px since v3, full size on older servers) and original (up to 2048px, or
+// whatever was uploaded on older servers). Lists use the small one.
+export type RecipeImageSize = 'tiny-original' | 'min-original' | 'original';
+
+export function recipeImageUrl(
+  serverUrl: string, recipeId: string, version?: string, size: RecipeImageSize = 'original',
+): string {
+  const base = `${serverUrl}/api/media/recipes/${recipeId}/images/${size}.webp`;
   return version ? `${base}?v=${encodeURIComponent(version)}` : base;
 }
 
-export function recipeImageSource(serverUrl: string, token: string, recipeId: string, version?: string) {
+export function recipeImageSource(
+  serverUrl: string, token: string, recipeId: string, version?: string, size?: RecipeImageSize,
+) {
   return {
-    uri: recipeImageUrl(serverUrl, recipeId, version),
+    uri: recipeImageUrl(serverUrl, recipeId, version, size),
     headers: { Authorization: `Bearer ${token}` },
   };
 }
@@ -708,6 +718,26 @@ export const api = {
 
   removeFavorite: (userId: string, slug: string) =>
     request<void>(`/api/users/${userId}/favorites/${slug}`, { method: 'DELETE' }),
+
+  // The signed-in user's own rating. Mealie answers 404 when they haven't rated
+  // the recipe, which is a normal "no rating" here.
+  getOwnRating: (recipeId: string): Promise<number> =>
+    request<UserRatingSummary>(`/api/users/self/ratings/${recipeId}`)
+      .then(r => r.rating ?? 0)
+      .catch(e => {
+        if (e instanceof Error && e.message.startsWith('404')) return 0;
+        throw e;
+      }),
+
+  // Ratings are per user. Writing `rating` through PUT /api/recipes/{slug} does
+  // nothing: Mealie replaces it with the average of the users' ratings on save
+  // (calculate_rating in db/models/recipe/recipe.py, same in v2.0.0 and v3.33).
+  // 0 clears the rating; null would mean "leave unchanged".
+  setOwnRating: (userId: string, slug: string, rating: number) =>
+    request<void>(`/api/users/${userId}/ratings/${slug}`, {
+      method: 'POST',
+      body: JSON.stringify({ rating }),
+    }),
 
   // Recipe share tokens (public links)
   getShareTokens: (recipeId: string) =>
