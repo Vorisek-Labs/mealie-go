@@ -17,6 +17,7 @@ Website: [mealiego.voriseklabs.com](https://mealiego.voriseklabs.com)
 - Favorite recipes and filter the list down to favorites only
 - Import a recipe from a URL, or create one by hand with a full editor
 - Upload or replace a recipe's photo, and attach files like PDFs
+- See photos added to recipe steps, in the steps and in Cook Mode
 - Scale servings, and toggle ingredient units between as-written and metric
 - Rate recipes and leave comments
 - Generate a public share link so friends can view a recipe without a Mealie account
@@ -45,6 +46,9 @@ Website: [mealiego.voriseklabs.com](https://mealiego.voriseklabs.com)
 - Browse, create, edit, and delete cookbooks
 - Same search, filtering, and random-recipe tools as the main recipe list, scoped to a single
   cookbook. Mealie's own web app doesn't offer that yet.
+
+### Appearance
+- Light and dark themes, or follow your phone's setting
 
 ### Getting Oriented
 - A first-launch welcome screen with a quick-reference in-app guide
