@@ -91,6 +91,7 @@ MealieGo/
     ├── lib/
     │   ├── mealieApi.ts           ← Mealie API client: login(), api.*, recipeImageSource()
     │   ├── localDate.ts           ← localIsoDate(): YYYY-MM-DD in the device's timezone (never toISOString() for meal plan dates)
+    │   ├── stepContent.ts         ← splits step text into text + embedded images (token only goes to the user's own server)
     │   ├── unitConversion.ts      ← client-side metric⇄original ingredient/temperature conversion
     │   └── onboarding.ts          ← device-level "has seen welcome screen" flag (AsyncStorage)
     ├── context/
@@ -141,6 +142,11 @@ MealieGo/
 ## Design System
 
 ### Theme — Warm Terracotta/Orange, Dark Mode First
+
+Light and dark palettes live in `src/theme/index.ts`. Settings > Appearance picks System, Light or Dark (default System,
+saved on the device). There is no static `colors` export: styles are built with `makeStyles(colors => StyleSheet.create(...))`
+and read with `useStyles()` inside the component; use `useTheme()` for a colour outside a stylesheet. The values below are
+the dark palette.
 
 The palette actually shipped (in `src/theme/index.ts`) is a warm orange-on-near-black scheme
 matching the app icon, not the herb-green palette originally planned here — this doc previously
@@ -365,10 +371,13 @@ from `mealieApi.ts` which returns `{ uri, headers }` for the Image source prop �
 |---|---|---|
 | GET | `/api/users/{userId}/favorites` | Returns `{ ratings: [{ recipeId, rating, isFavorite }] }` |
 | POST/DELETE | `/api/users/{userId}/favorites/{slug}` | Add/remove favorite |
+| GET | `/api/users/self/ratings/{recipeId}` | The user's own rating. 404 = not rated |
+| POST | `/api/users/{userId}/ratings/{slug}` | Body: `{ rating }`. 0 clears it; null means "leave unchanged" |
 
-Note: `recipe.rating` (used by the existing star-rating UI via `PUT /api/recipes/{slug}`) is a
-separate, older field from the per-user favorites/ratings system above. Left as-is since it's
-shipped and working — don't conflate the two without testing against a live server first.
+`recipe.rating` is the average of all users' ratings and can't be written through
+`PUT /api/recipes/{slug}`: Mealie recalculates it on save (`calculate_rating` in
+`mealie/db/models/recipe/recipe.py`, checked at v2.0.0 and v3.33.0). The star UI did exactly that
+until issue #3, so ratings never saved. It now reads and writes the user's own rating.
 
 ### Share Links (public, no-login recipe view)
 | Method | Path | Notes |
@@ -396,11 +405,34 @@ Public link format for recipients (Vue SPA route, not an API route):
 | GET | `/api/households/shopping/lists/{id}` | Returns list + `listItems` array |
 | POST | `/api/households/shopping/lists` | Body: `{ name }` |
 | DELETE | `/api/households/shopping/lists/{id}` | |
-| POST | `/api/households/shopping/items` | Body: `{ shoppingListId, note, isFood, checked }` |
-| PUT | `/api/households/shopping/items/{id}` | Full item body to update |
+| POST | `/api/households/shopping/items` | Body: `{ shoppingListId, note, isFood, checked }`. **Replies with `{ createdItems, updatedItems, deletedItems }` (Mealie 3.x), not the item.** Text already on the list is merged into that line and comes back in `updatedItems`. |
+| PUT | `/api/households/shopping/items/{id}` | Full item body to update. Same wrapper reply. |
 | DELETE | `/api/households/shopping/items/{id}` | |
 | POST | `/api/households/shopping/lists/{id}/recipe` | **Body is a JSON array**, even for one recipe: `[{ recipeId, recipeIncrementQuantity }]`. Omit `recipeIngredients` and the server pulls each recipe's full ingredient list itself. The original code here sent a bare object instead of an array — would have 422'd the first time it was actually exercised; fixed as `api.addRecipesToShoppingList()`. There's also a deprecated singular `/recipe/{recipe_id}` route; don't use it, the bulk one replaces it. |
 | POST | `/api/households/shopping/lists/{id}/recipe/{recipeId}/delete` | Removes/decrements exactly the ingredients that recipe contributed. Body: `{ recipeDecrementQuantity }` (defaults to 1 server-side; the app always sends 1). `api.removeRecipeFromShoppingList()`. **Not** the same shape as the deprecated singular *add* route above — this one has a `/delete` suffix and is the real, non-deprecated removal endpoint. |
+
+**Shopping labels come from `GET /api/groups/labels`, not `/api/households/shopping/labels`.** The household
+route does not exist in Mealie 3.x: the server answers it with its web page (HTTP 200, HTML), `json()` throws, and
+`useShoppingListDetail` swallows that, so the list silently never grouped by label (Produce, Meat, Dairy...).
+`groupByLabel` (`src/lib/shoppingGroups.ts`) builds the sections in label order and keeps any item whose label no
+longer exists in an unlabelled section instead of dropping it.
+
+**Adding or checking off an item (reply shape).** Mealie 3.x answers `POST`/`PUT` on shopping items with
+`{ createdItems, updatedItems, deletedItems }`, not the item; older servers answered with the item. The app used to put
+that reply straight into the list, so a new row had no text and showed the fallback "Item" (and a checked row broke the
+same way) until the next refresh. `normalizeItemChanges` (`src/lib/shoppingItems.ts`, used by `api.addShoppingItem` and
+`api.updateShoppingItem`) reads both shapes and `applyItemChanges` applies created/updated/deleted to the list; the row
+label (`itemLabel`) skips an empty `display`. Mealie shows a typed item with a leading quantity ("1 paper towels") because
+it defaults the quantity to 1; sending `quantity: 0` shows just the text.
+
+**"Merge duplicates" (`planMerge` in `src/lib/shoppingMerge.ts`) groups by identity, never by note.** Two items are
+duplicates only if they are the same food *and* the same unit, or identical free-text lines with no food;
+either way the quantities are added, never dropped. A food or unit that arrives without an id is matched by
+name, and an item that has a food never falls back to its note. Updates are sent before deletes and the list
+is re-read afterwards, so a failed request cannot lose a quantity. The note is free text, usually a prep instruction ("chopped"), and an earlier
+version that grouped by `note ?? food.name` merged unrelated foods that shared a note and summed their
+quantities (a list whose items were all noted "for <recipe>" became "17 lb sausage, 16 onions"). The button's
+count and the merge both come from `planMerge`, so they cannot disagree.
 
 **Recipe↔shopping-list association is tracked server-side, confirmed against Mealie's actual schema**
 (`mealie/schema/household/group_shopping_list.py`, v3.21.0) — this isn't a client-side inference:
@@ -2424,9 +2456,8 @@ All source files scaffolded and ready for `npm install + prebuild`:
   query-builder that newer Mealie cookbooks use to auto-populate recipes
 - Unit system toggle only recognizes common US customary units (tsp/tbsp/cup/oz/lb/etc.) converted
   to metric — no true UK-imperial distinction, and unrecognized units pass through unchanged
-- Star rating still uses the older `recipe.rating` field via full recipe PUT, not the newer
-  per-user `/api/users/{id}/ratings/{slug}` endpoint used by favorites — works but is a different
-  mechanism than favorites; left alone since it's shipped and not reported broken
+- Step text renders embedded images but no other markdown/HTML (`src/lib/stepContent.ts`), and the
+  PDF export leaves step images out
 
 ---
 

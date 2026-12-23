@@ -5,7 +5,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../lib/mealieApi';
-import { colors, radius, spacing, typography } from '../theme';
+import { radius, spacing, typography, makeStyles, useTheme } from '../theme';
 import FoodOrUnitPicker from './FoodOrUnitPicker';
 import type { ParsedIngredient, RecipeFood, RecipeIngredient, RecipeUnit } from '../types';
 
@@ -17,6 +17,9 @@ const CONFIDENCE_THRESHOLD = 0.85;
 interface Props {
   visible: boolean;
   ingredientLines: string[];
+  // Same order as `ingredientLines`: what each row must keep through parsing,
+  // since the parser returns neither its section heading nor its original id.
+  ingredientSources: Pick<RecipeIngredient, 'title' | 'referenceId'>[];
   onCancel: () => void;
   onComplete: (result: RecipeIngredient[]) => void;
 }
@@ -30,10 +33,20 @@ export function formatIngredientPreview(ing: RecipeIngredient): string {
   if (ing.disableAmount) return ing.display ?? ing.originalText ?? ing.note ?? '';
   return [
     ing.quantity != null ? formatQty(ing.quantity) : '',
-    ing.unit?.abbreviation ?? ing.unit?.name ?? '',
+    ing.unit?.abbreviation || ing.unit?.name || '',
     ing.food?.name ?? '',
-    ing.note ? `(${ing.note})` : '',
+    ing.note ? (ing.unit || ing.food ? `(${ing.note})` : ing.note) : '',
   ].filter(Boolean).join(' ');
+}
+
+// Mealie rejects the whole recipe if a food or unit has no id, meaning it isn't
+// in its database. When one is accepted without being resolved, move its words
+// into the note so the recipe saves and nothing the user wrote is lost.
+export function unmatchedToNote(ing: RecipeIngredient): RecipeIngredient {
+  const unit = ing.unit?.id ? ing.unit : undefined;
+  const food = ing.food?.id ? ing.food : undefined;
+  const words = [unit ? '' : ing.unit?.name, food ? '' : ing.food?.name].filter(Boolean).join(' ');
+  return { ...ing, unit, food, note: [words, ing.note].filter(Boolean).join(', ') };
 }
 
 type Phase = 'loading' | 'review' | 'reorder' | 'error';
@@ -47,7 +60,9 @@ type PickerField = 'food' | 'unit';
 // reorder-and-confirm pass over everything before saving. Reordering uses
 // up/down buttons rather than drag gestures (no new native dependency),
 // same end result as Mealie's drag-to-reorder step.
-export default function IngredientParseReviewModal({ visible, ingredientLines, onCancel, onComplete }: Props) {
+export default function IngredientParseReviewModal({ visible, ingredientLines, ingredientSources, onCancel, onComplete }: Props) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [phase, setPhase] = useState<Phase>('loading');
@@ -73,7 +88,7 @@ export default function IngredientParseReviewModal({ visible, ingredientLines, o
           )
           .map(({ i }) => i);
         setParsed(result);
-        setResolved(result.map(p => p.ingredient));
+        setResolved(result.map((p, i) => ({ ...p.ingredient, ...ingredientSources[i] })));
         setReviewQueue(needsReview);
         setPhase(needsReview.length > 0 ? 'review' : 'reorder');
       })
@@ -105,11 +120,11 @@ export default function IngredientParseReviewModal({ visible, ingredientLines, o
     if (!accept) {
       const original = parsed[currentIdx]?.input ?? '';
       setResolved(prev => prev.map((ing, i) => i === currentIdx
-        ? { note: original, originalText: original, disableAmount: true }
+        ? { note: original, originalText: original, disableAmount: true, title: ing.title, referenceId: ing.referenceId }
         : ing
       ));
     } else {
-      setResolved(prev => prev.map((ing, i) => i === currentIdx ? { ...ing, disableAmount: false } : ing));
+      setResolved(prev => prev.map((ing, i) => i === currentIdx ? { ...unmatchedToNote(ing), disableAmount: false } : ing));
     }
     const nextPos = reviewPos + 1;
     if (nextPos >= reviewQueue.length) {
@@ -299,7 +314,7 @@ export default function IngredientParseReviewModal({ visible, ingredientLines, o
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -373,4 +388,4 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md + 2, alignItems: 'center',
   },
   saveBtnText: { color: colors.textInverse, fontWeight: typography.weight.semibold, fontSize: typography.size.lg },
-});
+}));

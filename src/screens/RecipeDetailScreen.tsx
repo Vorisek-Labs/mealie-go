@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, Alert, Image, Linking, Modal, ScrollView, Share,
   StyleSheet, Text, TextInput, TouchableOpacity, View,
@@ -16,13 +16,15 @@ import ImageViewerModal from '../components/ImageViewerModal';
 import { promptSaveOrShare } from '../lib/saveFile';
 import type { ViewableImage } from '../components/ImageViewerModal';
 import CookModeModal from '../components/CookModeModal';
+import StepContent from '../components/StepContent';
+import { stepTextOnly } from '../lib/stepContent';
 import { displayCookTime, formatTimeText } from '../lib/timeEstimate';
 import {
   convertToMetric, convertInstructionTemperatures, scaleFreeformIngredientText,
   getUnitSystemPreference, setUnitSystemPreference,
 } from '../lib/unitConversion';
 import type { UnitSystemPreference } from '../lib/unitConversion';
-import { colors, radius, spacing, typography } from '../theme';
+import { radius, spacing, typography, makeStyles, useTheme } from '../theme';
 import type { Recipe, RecipeComment, RecipeShareToken, ShoppingList } from '../types';
 import type { RecipesStackParams } from '../navigation/RootNavigator';
 
@@ -34,6 +36,7 @@ type Props = {
 type ActiveTab = 'ingredients' | 'steps' | 'notes' | 'comments';
 
 function StarRating({ rating, onRate }: { rating: number; onRate: (r: number) => void }) {
+  const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', gap: spacing.xs }}>
       {[1, 2, 3, 4, 5].map(star => (
@@ -65,7 +68,7 @@ function buildRecipePdfHtml(recipe: Recipe, imageTag: string): string {
     .map(ing => `<li>${escapeHtml(ing.display ?? ing.originalText ?? '')}</li>`)
     .join('');
   const steps = recipe.recipeInstructions
-    .map((step, i) => `<li><strong>${i + 1}.</strong> ${step.title ? `<strong>${escapeHtml(step.title)}</strong> — ` : ''}${escapeHtml(step.text)}</li>`)
+    .map((step, i) => `<li><strong>${i + 1}.</strong> ${step.title ? `<strong>${escapeHtml(step.title)}</strong> — ` : ''}${escapeHtml(stepTextOnly(step.text))}</li>`)
     .join('');
   const notes = recipe.notes
     .map(n => `<div class="note">${n.title ? `<strong>${escapeHtml(n.title)}</strong><br/>` : ''}${escapeHtml(n.text)}</div>`)
@@ -109,6 +112,10 @@ function buildRecipePdfHtml(recipe: Recipe, imageTag: string): string {
 }
 
 export default function RecipeDetailScreen({ navigation, route }: Props) {
+  const styles = useStyles();
+  const shareStyles = useShareStyles();
+  const listPickerStyles = useListPickerStyles();
+  const { colors } = useTheme();
   const { t, i18n: i18nInstance } = useTranslation();
   const { slug, name } = route.params;
   const { serverUrl, token, user } = useAuth();
@@ -136,6 +143,8 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
   const [commentSending, setCommentSending] = useState(false);
 
   const [rating, setRating] = useState(0);
+  // Bumped on every tap, so a slow initial lookup can't overwrite a new rating.
+  const ratingEdits = useRef(0);
 
   const [showShareModal, setShowShareModal] = useState(false);
   const [shareTokens, setShareTokens] = useState<RecipeShareToken[]>([]);
@@ -179,7 +188,7 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
       // real quantity to work with.
       if (!ing.quantity) {
         const structuredParts = [
-          ing.unit?.abbreviation ?? ing.unit?.name ?? '',
+          ing.unit?.abbreviation || ing.unit?.name || '',
           ing.food?.name ?? '',
         ].filter(Boolean);
         const rawText = ing.display ?? ing.originalText ?? (
@@ -209,11 +218,9 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
 
   const cookModeSteps = useMemo(() => {
     if (!recipe) return [];
-    return recipe.recipeInstructions.map(step => ({
-      title: step.title,
-      text: unitSystem === 'metric' ? convertInstructionTemperatures(step.text) : step.text,
-    }));
-  }, [recipe, unitSystem]);
+    return recipe.recipeInstructions.map(step => ({ title: step.title, text: step.text }));
+  }, [recipe]);
+  const transformStepText = unitSystem === 'metric' ? convertInstructionTemperatures : undefined;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -228,7 +235,12 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
       const base = data.recipeServings || data.recipeYieldQuantity || 1;
       setOriginalServings(base);
       setServings(base);
-      setRating(data.rating ?? 0);
+      // The stars show and set the user's own rating, like Mealie's web app.
+      // `data.rating` is everyone's average. Not worth failing the page over.
+      const editsBefore = ratingEdits.current;
+      api.getOwnRating(data.id)
+        .then(own => { if (ratingEdits.current === editsBefore) setRating(own); })
+        .catch(() => {});
     } catch (e) {
       setError(e instanceof Error ? e.message : t('recipeDetail.genericLoadError'));
     } finally {
@@ -270,13 +282,15 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
   }, [activeTab, loadComments]);
 
   const handleRate = async (star: number) => {
-    if (!recipe) return;
+    if (!recipe || !user) return;
     const newRating = star === rating ? 0 : star;
+    ratingEdits.current += 1;
     setRating(newRating);
     try {
-      await api.updateRecipe(slug, { ...recipe, rating: newRating });
-    } catch {
+      await api.setOwnRating(user.id, recipe.slug, newRating);
+    } catch (e) {
       setRating(rating);
+      Alert.alert(t('common.error'), e instanceof Error ? e.message : undefined);
     }
   };
 
@@ -505,7 +519,7 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {imgSrc ? (
           // Tap to see the whole image — the hero is cropped (`cover`), so the
           // full picture isn't visible anywhere else in the app.
@@ -692,9 +706,12 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
                   </View>
                   <View style={styles.stepContent}>
                     {step.title ? <Text style={styles.stepTitle}>{step.title}</Text> : null}
-                    <Text style={styles.stepText}>
-                      {unitSystem === 'metric' ? convertInstructionTemperatures(step.text) : step.text}
-                    </Text>
+                    <StepContent
+                      text={step.text}
+                      textStyle={styles.stepText}
+                      transformText={transformStepText}
+                      onPressImage={setViewerImage}
+                    />
                   </View>
                 </View>
               ))}
@@ -904,6 +921,7 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
         onClose={() => setShowCookMode(false)}
         recipeName={recipe.name}
         steps={cookModeSteps}
+        transformStepText={transformStepText}
         ingredientLines={ingredientDisplayLines.map((text, i) => ({ text, title: recipe.recipeIngredient[i]?.title ?? undefined }))}
       />
 
@@ -917,6 +935,7 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
 }
 
 function MetaStat({ label, value }: { label: string; value: string }) {
+  const metaStyles = useMetaStyles();
   return (
     <View style={metaStyles.container}>
       <View style={metaStyles.valueBox}>
@@ -928,6 +947,7 @@ function MetaStat({ label, value }: { label: string; value: string }) {
 }
 
 function NutrStat({ label, value }: { label: string; value: string }) {
+  const nutrStyles = useNutrStyles();
   return (
     <View style={nutrStyles.cell}>
       <Text style={nutrStyles.value}>{value}</Text>
@@ -936,7 +956,7 @@ function NutrStat({ label, value }: { label: string; value: string }) {
   );
 }
 
-const metaStyles = StyleSheet.create({
+const useMetaStyles = makeStyles((colors) => StyleSheet.create({
   // justifyContent: 'flex-end' anchors each stat's label to the bottom of
   // the row regardless of how many lines its value wraps to (e.g. "15
   // minutes" vs "4 hours 5 minutes") — otherwise labels for shorter values
@@ -948,15 +968,15 @@ const metaStyles = StyleSheet.create({
   valueBox: { minHeight: 18 * 2, justifyContent: 'center' },
   value: { fontSize: typography.size.md, lineHeight: 18, fontWeight: typography.weight.semibold, color: colors.textPrimary, textAlign: 'center' },
   label: { fontSize: typography.size.xs, color: colors.textSecondary, marginTop: 2 },
-});
+}));
 
-const nutrStyles = StyleSheet.create({
+const useNutrStyles = makeStyles((colors) => StyleSheet.create({
   cell: { alignItems: 'center', width: '25%', paddingVertical: spacing.xs },
   value: { fontSize: typography.size.sm, fontWeight: typography.weight.semibold, color: colors.textPrimary },
   label: { fontSize: typography.size.xs, color: colors.textSecondary, marginTop: 1 },
-});
+}));
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   scroll: { paddingBottom: spacing.xxl },
   centered: {
@@ -1124,9 +1144,9 @@ const styles = StyleSheet.create({
   deleteButtonText: { color: colors.error, fontSize: typography.size.md, fontWeight: typography.weight.medium },
   errorText: { color: colors.error, fontSize: typography.size.md },
   retryText: { color: colors.primary, fontSize: typography.size.md },
-});
+}));
 
-const shareStyles = StyleSheet.create({
+const useShareStyles = makeStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -1148,9 +1168,9 @@ const shareStyles = StyleSheet.create({
   tokenExpiry: { fontSize: typography.size.xs, color: colors.textDisabled },
   tokenLink: { fontSize: typography.size.sm, color: colors.textPrimary, marginTop: 2 },
   tokenAction: { fontSize: typography.size.sm, color: colors.primary, fontWeight: typography.weight.medium },
-});
+}));
 
-const listPickerStyles = StyleSheet.create({
+const useListPickerStyles = makeStyles((colors) => StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
   content: {
     backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg,
@@ -1168,4 +1188,4 @@ const listPickerStyles = StyleSheet.create({
     paddingVertical: spacing.md, alignItems: 'center',
   },
   cancelBtnText: { color: colors.textSecondary, fontSize: typography.size.md },
-});
+}));

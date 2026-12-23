@@ -140,6 +140,9 @@ export interface RecipeInstruction {
   id?: string;
   title?: string;
   text: string;
+  // Links to RecipeIngredient.referenceId, set in Mealie's web editor. This app
+  // doesn't show them, but must send them back on save or they are lost.
+  ingredientReferences?: { referenceId?: string }[];
 }
 
 export interface RecipeNote {

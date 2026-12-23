@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, FlatList, Modal, StyleSheet, Text,
+  ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, StyleSheet, Text,
   TextInput, TouchableOpacity, View, ScrollView,
 } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -11,8 +11,10 @@ import { useShoppingListDetail } from '../hooks/useShoppingLists';
 import { api } from '../lib/mealieApi';
 import { localIsoDate } from '../lib/localDate';
 import { findPossibleMatchIds } from '../lib/shoppingMatch';
+import { groupByLabel } from '../lib/shoppingGroups';
+import { itemLabel } from '../lib/shoppingItems';
 import EmptyState from '../components/EmptyState';
-import { colors, radius, spacing, typography } from '../theme';
+import { radius, spacing, typography, makeStyles, useTheme } from '../theme';
 import type { RecipeSummary, ShoppingListItem, ShoppingListRecipeRef } from '../types';
 import type { ShoppingStackParams } from '../navigation/RootNavigator';
 
@@ -34,9 +36,11 @@ function addDays(date: Date, days: number): Date {
 }
 const isoDate = localIsoDate;
 
-type GroupedSection = { label: { id: string; name: string; color?: string } | null; items: ShoppingListItem[] };
 
 export default function ShoppingListDetailScreen({ navigation, route }: Props) {
+  const styles = useStyles();
+  const addRecipesStyles = useAddRecipesStyles();
+  const { colors } = useTheme();
   const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
   const { listId, listName } = route.params;
@@ -83,7 +87,7 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
   const handleDelete = (item: ShoppingListItem) => {
     Alert.alert(
       t('shopping.removeItemTitle'),
-      t('shopping.removeItemMsg', { name: item.display ?? item.note ?? item.food?.name }),
+      t('shopping.removeItemMsg', { name: itemLabel(item) }),
       [
         { text: t('common.cancel'), style: 'cancel' },
         { text: t('shopping.remove'), style: 'destructive', onPress: () => deleteItem(item.id) },
@@ -200,8 +204,12 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
           text: t('shopping.merge'),
           style: 'destructive',
           onPress: async () => {
-            const removed = await mergeDuplicates();
-            if (removed) Alert.alert(t('shopping.doneTitle'), t('shopping.removedDuplicatesMsg', { count: removed }));
+            try {
+              const removed = await mergeDuplicates();
+              if (removed) Alert.alert(t('shopping.doneTitle'), t('shopping.removedDuplicatesMsg', { count: removed }));
+            } catch (e) {
+              Alert.alert(t('common.error'), e instanceof Error ? e.message : String(e));
+            }
           },
         },
       ]
@@ -252,29 +260,7 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
   const possibleMatchIds = useMemo(() => findPossibleMatchIds(unchecked), [unchecked]);
 
   // Group unchecked by label
-  const buildGroups = (): GroupedSection[] => {
-    if (!list || labels.length === 0) {
-      return [{ label: null, items: unchecked }];
-    }
-    const byLabel: Record<string, ShoppingListItem[]> = {};
-    unchecked.forEach(item => {
-      const key = item.labelId ?? '_none';
-      if (!byLabel[key]) byLabel[key] = [];
-      byLabel[key].push(item);
-    });
-    const groups: GroupedSection[] = [];
-    labels.forEach(label => {
-      if (byLabel[label.id]?.length > 0) {
-        groups.push({ label, items: byLabel[label.id] });
-      }
-    });
-    if (byLabel['_none']?.length > 0) {
-      groups.push({ label: null, items: byLabel['_none'] });
-    }
-    return groups;
-  };
-
-  const groups = buildGroups();
+  const groups = groupByLabel(unchecked, labels);
   const hasLabels = labels.length > 0;
 
   const explainPossibleMatch = () => Alert.alert(
@@ -283,7 +269,7 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
   );
 
   const renderItem = (item: ShoppingListItem) => {
-    const label = item.display ?? item.note ?? item.food?.name ?? t('shopping.itemFallback');
+    const label = itemLabel(item) ?? t('shopping.itemFallback');
     const flagged = possibleMatchIds.has(item.id);
     return (
       <TouchableOpacity
@@ -308,8 +294,10 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
     );
   };
 
+  // Edge-to-edge Android doesn't resize for the keyboard, so make room for it here;
+  // otherwise it covers the add bar.
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView style={styles.container} behavior="padding">
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Text style={styles.back}>‹</Text>
@@ -385,7 +373,7 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
       ) : activeRecipeFilter && unchecked.length === 0 && checked.length === 0 ? (
         <EmptyState icon="🍽" title={t('shopping.recipeFilterEmptyTitle')} subtitle={t('shopping.recipeFilterEmptySubtitle')} />
       ) : (
-        <ScrollView contentContainerStyle={styles.list} style={{ flex: 1 }}>
+        <ScrollView contentContainerStyle={styles.list} style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
           {hasLabels ? (
             groups.map((group, gi) => (
               <View key={gi}>
@@ -416,7 +404,6 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
               ))}
             </>
           )}
-          <View style={{ height: 80 }} />
         </ScrollView>
       )}
 
@@ -482,6 +469,7 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
             <ActivityIndicator color={colors.primary} style={{ marginTop: spacing.lg }} />
           ) : (
             <FlatList
+              keyboardShouldPersistTaps="handled"
               data={recipeResults}
               keyExtractor={r => r.id}
               contentContainerStyle={addRecipesStyles.resultsList}
@@ -578,11 +566,11 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
           </TouchableOpacity>
         </View>
       </Modal>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background, paddingTop: 56 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md, paddingBottom: spacing.sm, gap: spacing.sm },
   back: { fontSize: 28, color: colors.textSecondary, width: 32 },
@@ -604,7 +592,7 @@ const styles = StyleSheet.create({
   clearFilterRow: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
   clearFilterText: { fontSize: typography.size.sm, color: colors.primary, fontWeight: typography.weight.medium },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
-  list: { paddingBottom: 80 },
+  list: { paddingBottom: spacing.md },
   labelHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.sm, gap: spacing.sm, backgroundColor: colors.background },
   labelDot: { width: 8, height: 8, borderRadius: 4 },
   labelName: { fontSize: typography.size.sm, fontWeight: typography.weight.semibold, color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5 },
@@ -617,7 +605,7 @@ const styles = StyleSheet.create({
   itemQty: { fontSize: typography.size.sm, color: colors.textSecondary },
   possibleMatchIcon: { fontSize: typography.size.md, color: colors.warning, fontWeight: typography.weight.bold },
   divider: { fontSize: typography.size.sm, fontWeight: typography.weight.semibold, color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, backgroundColor: colors.background },
-  addBar: { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', gap: spacing.sm, padding: spacing.sm, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border },
+  addBar: { flexDirection: 'row', gap: spacing.sm, padding: spacing.sm, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border },
   addQtyInput: { width: 52, backgroundColor: colors.surfaceElevated, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: spacing.sm, fontSize: typography.size.md, color: colors.textPrimary, borderWidth: 1, borderColor: colors.border, textAlign: 'center' },
   addInput: { flex: 1, backgroundColor: colors.surfaceElevated, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, fontSize: typography.size.md, color: colors.textPrimary, borderWidth: 1, borderColor: colors.border },
   addSubmit: { backgroundColor: colors.primary, borderRadius: radius.md, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center' },
@@ -625,9 +613,9 @@ const styles = StyleSheet.create({
   addSubmitText: { color: colors.textInverse, fontWeight: typography.weight.semibold, fontSize: typography.size.md },
   errorText: { color: colors.error, fontSize: typography.size.md },
   retryText: { color: colors.primary, fontSize: typography.size.md },
-});
+}));
 
-const addRecipesStyles = StyleSheet.create({
+const useAddRecipesStyles = makeStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -661,4 +649,4 @@ const addRecipesStyles = StyleSheet.create({
     paddingVertical: spacing.md + 2, alignItems: 'center',
   },
   confirmBtnText: { color: colors.textInverse, fontSize: typography.size.lg, fontWeight: typography.weight.semibold },
-});
+}));

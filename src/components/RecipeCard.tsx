@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { useFavorites } from '../context/FavoritesContext';
 import { recipeImageSource } from '../lib/mealieApi';
-import { colors, radius, spacing, typography } from '../theme';
+import type { RecipeImageSize } from '../lib/mealieApi';
+import { radius, spacing, typography, makeStyles } from '../theme';
 import type { RecipeSummary } from '../types';
 
 interface Props {
@@ -11,12 +12,21 @@ interface Props {
   onPress: () => void;
 }
 
+// Smallest first: this is a 96dp thumbnail, and loading the original for every
+// row was slow on mobile data. The larger files are only tried if a smaller one
+// fails (missing on the server, or a dropped request).
+const IMAGE_SIZES: RecipeImageSize[] = ['tiny-original', 'min-original', 'original'];
+
 export default function RecipeCard({ recipe, onPress }: Props) {
+  const styles = useStyles();
   const { serverUrl, token } = useAuth();
   const { isFavorite, toggleFavorite } = useFavorites();
-  const [imgError, setImgError] = useState(false);
-  const imgSrc = recipe.image && serverUrl && !imgError
-    ? recipeImageSource(serverUrl, token, recipe.id, recipe.image)
+  const [sizeIndex, setSizeIndex] = useState(0);
+  // A failure belongs to one image, so a new or replaced image starts over.
+  useEffect(() => { setSizeIndex(0); }, [recipe.id, recipe.image, serverUrl, token]);
+  const size = IMAGE_SIZES[sizeIndex];
+  const imgSrc = recipe.image && serverUrl && size
+    ? recipeImageSource(serverUrl, token, recipe.id, recipe.image, size)
     : null;
   const favorite = isFavorite(recipe.id);
 
@@ -24,10 +34,11 @@ export default function RecipeCard({ recipe, onPress }: Props) {
     <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.75}>
       {imgSrc ? (
         <Image
+          key={size}
           source={imgSrc}
           style={styles.image}
           resizeMode="cover"
-          onError={() => setImgError(true)}
+          onError={() => setSizeIndex(sizeIndex + 1)}
         />
       ) : (
         <View style={styles.imagePlaceholder}>
@@ -59,7 +70,7 @@ export default function RecipeCard({ recipe, onPress }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
@@ -124,4 +135,4 @@ const styles = StyleSheet.create({
     fontSize: typography.size.xs,
     color: colors.textDisabled,
   },
-});
+}));

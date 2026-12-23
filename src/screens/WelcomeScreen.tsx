@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setHasSeenWelcome } from '../lib/onboarding';
-import { colors, radius, spacing, typography } from '../theme';
+import { radius, spacing, typography, makeStyles } from '../theme';
 import type { RootStackParams } from '../navigation/RootNavigator';
 
 type Props = {
@@ -11,7 +12,9 @@ type Props = {
 };
 
 export default function WelcomeScreen({ navigation }: Props) {
+  const styles = useStyles();
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
 
   const handleContinue = async () => {
@@ -27,7 +30,7 @@ export default function WelcomeScreen({ navigation }: Props) {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingBottom: spacing.xl + insets.bottom }]}>
       <View style={styles.content}>
         <Text style={styles.icon}>🍽️</Text>
         <Text style={styles.title}>{t('welcome.title')}</Text>
@@ -48,10 +51,10 @@ export default function WelcomeScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => StyleSheet.create({
   container: {
     flex: 1, backgroundColor: colors.background,
-    justifyContent: 'space-between', padding: spacing.lg, paddingTop: spacing.xxl * 2, paddingBottom: spacing.xl,
+    justifyContent: 'space-between', padding: spacing.lg, paddingTop: spacing.xxl * 2,
   },
   content: { alignItems: 'center', gap: spacing.md },
   icon: { fontSize: 64 },
@@ -71,4 +74,4 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md + 2, alignItems: 'center',
   },
   secondaryBtnText: { color: colors.textSecondary, fontSize: typography.size.md, fontWeight: typography.weight.medium },
-});
+}));
