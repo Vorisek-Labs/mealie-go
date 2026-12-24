@@ -10,8 +10,10 @@ import {
   DEFAULT_SORT, getDefaultSortPreference, setDefaultSortPreference, sortOption,
 } from '../lib/recipeSort';
 import type { RecipeSort } from '../lib/recipeSort';
-import { getStepPhotosPreference, setStepPhotosPreference } from '../lib/stepPhotos';
-import type { StepPhotosPreference } from '../lib/stepPhotos';
+import {
+  getAttachmentsPreference, getStepPhotosPreference, setAttachmentsPreference, setStepPhotosPreference,
+} from '../lib/collapsePrefs';
+import type { ShowHidePreference } from '../lib/collapsePrefs';
 import RecipeSortModal from '../components/RecipeSortModal';
 import { navigateToGuide } from '../navigation/navigateToGuide';
 import { SUPPORTED_LANGUAGES, setLanguage } from '../i18n';
@@ -25,9 +27,9 @@ const THEME_CHOICES: { value: ThemePreference; labelKey: string }[] = [
   { value: 'dark', labelKey: 'settings.themeDark' },
 ];
 
-const STEP_PHOTO_CHOICES: { value: StepPhotosPreference; labelKey: string }[] = [
-  { value: 'show', labelKey: 'settings.stepPhotosShow' },
-  { value: 'hide', labelKey: 'settings.stepPhotosHide' },
+const SHOW_HIDE_CHOICES: { value: ShowHidePreference; labelKey: string }[] = [
+  { value: 'show', labelKey: 'settings.show' },
+  { value: 'hide', labelKey: 'settings.hide' },
 ];
 
 export default function SettingsScreen() {
@@ -37,13 +39,15 @@ export default function SettingsScreen() {
   const { preference, setPreference } = useTheme();
   const navigation = useNavigation();
   const [unitSystem, setUnitSystem] = useState<UnitSystemPreference>('original');
-  const [stepPhotos, setStepPhotos] = useState<StepPhotosPreference>('show');
+  const [stepPhotos, setStepPhotos] = useState<ShowHidePreference>('show');
+  const [attachments, setAttachments] = useState<ShowHidePreference>('show');
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const [defaultSort, setDefaultSort] = useState<RecipeSort>(DEFAULT_SORT);
   const [showSortPicker, setShowSortPicker] = useState(false);
 
   useEffect(() => { getUnitSystemPreference().then(setUnitSystem); }, []);
   useEffect(() => { getStepPhotosPreference().then(setStepPhotos); }, []);
+  useEffect(() => { getAttachmentsPreference().then(setAttachments); }, []);
   useEffect(() => { getDefaultSortPreference().then(setDefaultSort); }, []);
 
   const chooseDefaultSort = async (sort: RecipeSort) => {
@@ -56,9 +60,14 @@ export default function SettingsScreen() {
     await setUnitSystemPreference(pref);
   };
 
-  const chooseStepPhotos = async (pref: StepPhotosPreference) => {
+  const chooseStepPhotos = async (pref: ShowHidePreference) => {
     setStepPhotos(pref);
     await setStepPhotosPreference(pref);
+  };
+
+  const chooseAttachments = async (pref: ShowHidePreference) => {
+    setAttachments(pref);
+    await setAttachmentsPreference(pref);
   };
 
   const chooseLanguage = async (code: LanguageCode) => {
@@ -141,24 +150,8 @@ export default function SettingsScreen() {
               </TouchableOpacity>
             </View>
           </View>
-          <View style={styles.prefRow}>
-            <Text style={styles.prefLabel}>{t('settings.stepPhotos')}</Text>
-            <View style={styles.segmented}>
-              {STEP_PHOTO_CHOICES.map(({ value, labelKey }) => (
-                <TouchableOpacity
-                  key={value}
-                  style={[styles.segment, stepPhotos === value && styles.segmentActive]}
-                  onPress={() => chooseStepPhotos(value)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: stepPhotos === value }}
-                >
-                  <Text style={[styles.segmentText, stepPhotos === value && styles.segmentTextActive]}>
-                    {t(labelKey)}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
+          <ShowHideRow label={t('settings.stepPhotos')} value={stepPhotos} onChange={chooseStepPhotos} />
+          <ShowHideRow label={t('settings.attachments')} value={attachments} onChange={chooseAttachments} />
           <TouchableOpacity style={styles.prefRow} onPress={() => setShowSortPicker(true)}>
             <Text style={styles.prefLabel}>{t('settings.defaultSort')}</Text>
             <Text style={[styles.languageValue, styles.sortValue]} numberOfLines={1}>
@@ -217,6 +210,33 @@ export default function SettingsScreen() {
         <Text style={styles.signOutText}>{t('settings.signOut')}</Text>
       </TouchableOpacity>
     </ScrollView>
+  );
+}
+
+function ShowHideRow({ label, value, onChange }: {
+  label: string; value: ShowHidePreference; onChange: (value: ShowHidePreference) => void;
+}) {
+  const styles = useStyles();
+  const { t } = useTranslation();
+  return (
+    <View style={styles.prefRow}>
+      <Text style={styles.prefLabel}>{label}</Text>
+      <View style={styles.segmented}>
+        {SHOW_HIDE_CHOICES.map(choice => (
+          <TouchableOpacity
+            key={choice.value}
+            style={[styles.segment, value === choice.value && styles.segmentActive]}
+            onPress={() => onChange(choice.value)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: value === choice.value }}
+          >
+            <Text style={[styles.segmentText, value === choice.value && styles.segmentTextActive]}>
+              {t(choice.labelKey)}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
   );
 }
 

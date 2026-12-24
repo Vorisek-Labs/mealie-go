@@ -5,8 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { parseStepContent } from '../lib/stepContent';
 import type { StepImage, StepSegment } from '../lib/stepContent';
+import CollapseToggle from './CollapseToggle';
 import type { ViewableImage } from './ImageViewerModal';
-import { makeStyles, radius, spacing, typography } from '../theme';
+import { makeStyles, radius } from '../theme';
 
 interface Props {
   text: string;
@@ -55,23 +56,16 @@ function groupImages(segments: StepSegment[]): (string | StepImage[])[] {
 }
 
 function CollapsiblePhotos({ startCollapsed, children }: { startCollapsed: boolean; children: React.ReactNode }) {
-  const styles = useStyles();
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(!startCollapsed);
 
   return (
     <>
-      <TouchableOpacity
-        style={[styles.toggle, expanded && styles.toggleExpanded]}
-        hitSlop={{ top: 8, bottom: 8 }}
+      <CollapseToggle
+        expanded={expanded}
+        label={expanded ? t('recipeDetail.hideStepPhotos') : t('recipeDetail.showStepPhotos')}
         onPress={() => setExpanded(v => !v)}
-        accessibilityRole="button"
-        accessibilityState={{ expanded }}
-      >
-        <Text style={styles.toggleText}>
-          {expanded ? t('recipeDetail.hideStepPhotos') : t('recipeDetail.showStepPhotos')}
-        </Text>
-      </TouchableOpacity>
+      />
       {expanded ? children : null}
     </>
   );
@@ -120,13 +114,5 @@ function fileNameFromUri(uri: string): string | undefined {
 }
 
 const useStyles = makeStyles((colors) => StyleSheet.create({
-  toggle: {
-    alignItems: 'center', backgroundColor: colors.surfaceElevated,
-    borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border,
-    paddingVertical: spacing.sm, paddingHorizontal: spacing.md,
-  },
-  // Quieter while the photos are showing, so it doesn't compete with them.
-  toggleExpanded: { backgroundColor: 'transparent', borderColor: 'transparent', paddingVertical: spacing.xs },
-  toggleText: { fontSize: typography.size.sm, fontWeight: typography.weight.medium, color: colors.textSecondary },
   photo: { width: '100%', borderRadius: radius.sm, backgroundColor: colors.surfaceElevated },
 }));

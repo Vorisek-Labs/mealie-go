@@ -17,6 +17,7 @@ Website: [mealiego.voriseklabs.com](https://mealiego.voriseklabs.com)
 - Favorite recipes and filter the list down to favorites only
 - Import a recipe from a URL, or create one by hand with a full editor
 - Upload or replace a recipe's photo, and attach files like PDFs
+- Hide or show a recipe's attachments as you go or by default
 - See photos added to recipe steps, in the steps and in Cook Mode, and hide or show them as you go or by default
 - Scale servings, and toggle ingredient units between as-written and metric
 - Rate recipes and leave comments

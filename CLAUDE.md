@@ -92,6 +92,7 @@ MealieGo/
     │   ├── mealieApi.ts           ← Mealie API client: login(), api.*, recipeImageSource()
     │   ├── localDate.ts           ← localIsoDate(): YYYY-MM-DD in the device's timezone (never toISOString() for meal plan dates)
     │   ├── stepContent.ts         ← splits step text into text + embedded images (token only goes to the user's own server)
+    │   ├── collapsePrefs.ts       ← whether step photos / attachments start shown or hidden (AsyncStorage, per device)
     │   ├── unitConversion.ts      ← client-side metric⇄original ingredient/temperature conversion
     │   └── onboarding.ts          ← device-level "has seen welcome screen" flag (AsyncStorage)
     ├── context/
@@ -1399,7 +1400,15 @@ At the end of every session, commit all changes AND update the Current Build Sta
 
 ## Current Build Status
 
-**Session (latest) — 2026-12-14**
+**Session (latest) — 2026-12-23**
+
+### Session 2026-12-23 — collapsible attachments, v1.10.2 (issue #5 follow-up)
+- The attachment list on the recipe screen has a Show attachments (N) / Hide attachments button, and
+  Settings > Attachments chooses whether it starts shown (default) or hidden. Same pattern as step
+  photos in v1.10.1; both use `components/CollapseToggle.tsx` and `lib/collapsePrefs.ts`.
+- Adding an attachment opens the list. A manual show/hide is kept when returning from another screen.
+
+**Session — 2026-12-14**
 
 ### Session 2026-12-14 — native SSO, refresh fix for Mealie v3.25+, security review, v1.9.1
 - Trigger: a user asked for OIDC support. It already existed (v1.3.0–1.4.1), so the real question

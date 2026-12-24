@@ -17,8 +17,9 @@ import { promptSaveOrShare } from '../lib/saveFile';
 import type { ViewableImage } from '../components/ImageViewerModal';
 import CookModeModal from '../components/CookModeModal';
 import StepContent from '../components/StepContent';
+import CollapseToggle from '../components/CollapseToggle';
 import { stepTextOnly } from '../lib/stepContent';
-import { getStepPhotosPreference } from '../lib/stepPhotos';
+import { getAttachmentsPreference, getStepPhotosPreference } from '../lib/collapsePrefs';
 import { displayCookTime, formatTimeText } from '../lib/timeEstimate';
 import {
   convertToMetric, convertInstructionTemperatures, scaleFreeformIngredientText,
@@ -131,10 +132,16 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
   } = useRecipeMedia(
     slug,
     image => setRecipe(prev => prev ? { ...prev, image } : prev),
-    asset => setRecipe(prev => prev ? { ...prev, assets: [...prev.assets, asset] } : prev),
+    asset => {
+      setRecipe(prev => prev ? { ...prev, assets: [...prev.assets, asset] } : prev);
+      // Otherwise a new attachment lands in a hidden list, as if nothing happened.
+      setAttachmentsExpanded(true);
+    },
   );
   const [unitSystem, setUnitSystem] = useState<UnitSystemPreference>('original');
   const [collapsePhotos, setCollapsePhotos] = useState(false);
+  const [collapseAttachments, setCollapseAttachments] = useState(false);
+  const [attachmentsExpanded, setAttachmentsExpanded] = useState(true);
 
   const [servings, setServings] = useState(1);
   const [originalServings, setOriginalServings] = useState(1);
@@ -261,7 +268,11 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
   useEffect(() => { getUnitSystemPreference().then(setUnitSystem); }, []);
   useFocusEffect(useCallback(() => {
     getStepPhotosPreference().then(p => setCollapsePhotos(p === 'hide'));
+    getAttachmentsPreference().then(p => setCollapseAttachments(p === 'hide'));
   }, []));
+  // Only when the setting itself changes, so coming back from another screen
+  // keeps whatever was opened or closed by hand.
+  useEffect(() => { setAttachmentsExpanded(!collapseAttachments); }, [collapseAttachments]);
 
   const toggleUnitSystem = async () => {
     const next = unitSystem === 'metric' ? 'original' : 'metric';
@@ -810,7 +821,17 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
                 }
               </TouchableOpacity>
             </View>
-            {recipe.assets && recipe.assets.length > 0 ? recipe.assets.map((asset, i) => (
+            {recipe.assets?.length > 0 && (
+              <CollapseToggle
+                expanded={attachmentsExpanded}
+                label={t(
+                  attachmentsExpanded ? 'recipeDetail.hideAttachments' : 'recipeDetail.showAttachments',
+                  { total: recipe.assets.length },
+                )}
+                onPress={() => setAttachmentsExpanded(v => !v)}
+              />
+            )}
+            {recipe.assets?.length > 0 ? attachmentsExpanded && recipe.assets.map((asset, i) => (
               <TouchableOpacity
                 key={i}
                 style={styles.assetItem}
