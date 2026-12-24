@@ -1407,6 +1407,9 @@ At the end of every session, commit all changes AND update the Current Build Sta
   Settings > Attachments chooses whether it starts hidden (default, Ken's call) or shown. Same pattern
   as step photos in v1.10.1, which start shown; both use `components/CollapseToggle.tsx` and `lib/collapsePrefs.ts`.
 - Adding an attachment opens the list. A manual show/hide is kept when returning from another screen.
+- Fixed gray or zoomed-in pictures in the recipe list, a v1.10.0 regression. Older Mealie versions made
+  `tiny-original.webp` by cutting an unscaled 300x300 square from the middle of the photo, and those files
+  stay on the server after an upgrade. `RecipeCard` detects that size and loads `min-original` instead.
 
 **Session — 2026-12-14**
 
