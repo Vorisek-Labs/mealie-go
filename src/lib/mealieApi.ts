@@ -641,7 +641,8 @@ export async function exchangeNativeOidcCode(
 // passing a slug returns a 422 UUID-parse error from the server.
 // `version` busts the RN Image cache after a new image is uploaded.
 //
-// Mealie writes three files per recipe image: tiny (300x300 crop), min (up to
+// Mealie writes three files per recipe image: tiny (600x600 crop, or an
+// unscaled 300x300 cut from the middle on older servers), min (up to
 // 1024px since v3, full size on older servers) and original (up to 2048px, or
 // whatever was uploaded on older servers). Lists use the small one.
 export type RecipeImageSize = 'tiny-original' | 'min-original' | 'original';

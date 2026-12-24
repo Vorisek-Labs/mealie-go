@@ -17,6 +17,12 @@ interface Props {
 // fails (missing on the server, or a dropped request).
 const IMAGE_SIZES: RecipeImageSize[] = ['tiny-original', 'min-original', 'original'];
 
+// Older Mealie versions made the tiny file by cutting 300x300 pixels out of the
+// middle of the full-size photo without shrinking it, so it can be a patch of
+// blank paper. Mealie keeps those files after an upgrade. Current versions
+// shrink first and write 600x600.
+const OLD_TINY_SIZE = 300;
+
 export default function RecipeCard({ recipe, onPress }: Props) {
   const styles = useStyles();
   const { serverUrl, token } = useAuth();
@@ -38,6 +44,15 @@ export default function RecipeCard({ recipe, onPress }: Props) {
           source={imgSrc}
           style={styles.image}
           resizeMode="cover"
+          // The larger files can be full camera resolution, so decode them at
+          // thumbnail size. Not the tiny one: onLoad reports the decoded size, and
+          // a good 600x600 file could come out as 300x300.
+          resizeMethod={size === 'tiny-original' ? 'auto' : 'resize'}
+          onLoad={({ nativeEvent: { source } }) => {
+            if (size === 'tiny-original' && source.width === OLD_TINY_SIZE && source.height === OLD_TINY_SIZE) {
+              setSizeIndex(sizeIndex + 1);
+            }
+          }}
           onError={() => setSizeIndex(sizeIndex + 1)}
         />
       ) : (
