@@ -6,13 +6,13 @@ export type ShowHidePreference = 'show' | 'hide';
 const STEP_PHOTOS_KEY = 'mealie_go.step_photos';
 const ATTACHMENTS_KEY = 'mealie_go.attachments';
 
-async function getPreference(key: string): Promise<ShowHidePreference> {
+async function getPreference(key: string, fallback: ShowHidePreference): Promise<ShowHidePreference> {
   const v = await AsyncStorage.getItem(key);
-  return v === 'hide' ? 'hide' : 'show';
+  return v === 'show' || v === 'hide' ? v : fallback;
 }
 
-export const getStepPhotosPreference = () => getPreference(STEP_PHOTOS_KEY);
+export const getStepPhotosPreference = () => getPreference(STEP_PHOTOS_KEY, 'show');
 export const setStepPhotosPreference = (pref: ShowHidePreference) => AsyncStorage.setItem(STEP_PHOTOS_KEY, pref);
 
-export const getAttachmentsPreference = () => getPreference(ATTACHMENTS_KEY);
+export const getAttachmentsPreference = () => getPreference(ATTACHMENTS_KEY, 'hide');
 export const setAttachmentsPreference = (pref: ShowHidePreference) => AsyncStorage.setItem(ATTACHMENTS_KEY, pref);

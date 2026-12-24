@@ -1404,8 +1404,8 @@ At the end of every session, commit all changes AND update the Current Build Sta
 
 ### Session 2026-12-23 — collapsible attachments, v1.10.2 (issue #5 follow-up)
 - The attachment list on the recipe screen has a Show attachments (N) / Hide attachments button, and
-  Settings > Attachments chooses whether it starts shown (default) or hidden. Same pattern as step
-  photos in v1.10.1; both use `components/CollapseToggle.tsx` and `lib/collapsePrefs.ts`.
+  Settings > Attachments chooses whether it starts hidden (default, Ken's call) or shown. Same pattern
+  as step photos in v1.10.1, which start shown; both use `components/CollapseToggle.tsx` and `lib/collapsePrefs.ts`.
 - Adding an attachment opens the list. A manual show/hide is kept when returning from another screen.
 
 **Session — 2026-12-14**

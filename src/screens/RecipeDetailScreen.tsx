@@ -140,8 +140,8 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
   );
   const [unitSystem, setUnitSystem] = useState<UnitSystemPreference>('original');
   const [collapsePhotos, setCollapsePhotos] = useState(false);
-  const [collapseAttachments, setCollapseAttachments] = useState(false);
-  const [attachmentsExpanded, setAttachmentsExpanded] = useState(true);
+  const [collapseAttachments, setCollapseAttachments] = useState(true);
+  const [attachmentsExpanded, setAttachmentsExpanded] = useState(false);
 
   const [servings, setServings] = useState(1);
   const [originalServings, setOriginalServings] = useState(1);

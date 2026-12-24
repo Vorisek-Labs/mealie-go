@@ -40,7 +40,7 @@ export default function SettingsScreen() {
   const navigation = useNavigation();
   const [unitSystem, setUnitSystem] = useState<UnitSystemPreference>('original');
   const [stepPhotos, setStepPhotos] = useState<ShowHidePreference>('show');
-  const [attachments, setAttachments] = useState<ShowHidePreference>('show');
+  const [attachments, setAttachments] = useState<ShowHidePreference>('hide');
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const [defaultSort, setDefaultSort] = useState<RecipeSort>(DEFAULT_SORT);
   const [showSortPicker, setShowSortPicker] = useState(false);
