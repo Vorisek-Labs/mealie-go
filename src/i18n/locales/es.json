@@ -1,4 +1,8 @@
 {
+  "session": {
+    "expiredTitle": "Sesión cerrada",
+    "expiredMsg": "Tu sesión ya no es válida. Vuelve a iniciar sesión."
+  },
   "common": {
     "cancel": "Cancelar",
     "clearAll": "Borrar todo",

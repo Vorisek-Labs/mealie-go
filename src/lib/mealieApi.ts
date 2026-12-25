@@ -224,6 +224,20 @@ async function retryOnRedirectDowngrade(
   return retryRes;
 }
 
+// Told whenever Mealie refuses the saved token, so a session that expires or is
+// revoked while the app is open ends on the sign-in screen instead of leaving
+// every screen failing until the app is restarted.
+let onUnauthorized: (() => void) | null = null;
+
+export function setUnauthorizedListener(listener: (() => void) | null) {
+  onUnauthorized = listener;
+}
+
+function unauthorized(): Error {
+  onUnauthorized?.();
+  return new Error('UNAUTHORIZED');
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const [serverUrl, token, proxyHeaders] = await Promise.all([getServerUrl(), getToken(), getProxyHeaders()]);
   const headers = {
@@ -235,7 +249,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const doFetch = (base: string) => fetch(`${base}${path}`, { ...options, headers });
 
   const res = await retryOnRedirectDowngrade(await doFetch(serverUrl), serverUrl, doFetch);
-  if (res.status === 401) throw new Error('UNAUTHORIZED');
+  if (res.status === 401) throw unauthorized();
   if (!res.ok) {
     const text = await res.text().catch(() => res.statusText);
     throw new Error(`${res.status}: ${text}`);
@@ -366,7 +380,7 @@ async function streamRecipeImport(
     xhr.onprogress = drain;
     xhr.onload = () => {
       if (xhr.status === 404 || xhr.status === 405) return settle(() => resolve(null));
-      if (xhr.status === 401) return settle(() => reject(new Error('UNAUTHORIZED')));
+      if (xhr.status === 401) return settle(() => reject(unauthorized()));
       if (GATEWAY_STATUSES.has(xhr.status)) {
         return settle(() => reject(new ImportConnectionError(`${xhr.status}: ${xhr.responseText}`)));
       }
@@ -392,7 +406,7 @@ async function requestMultipart<T>(path: string, method: string, form: FormData)
   const doFetch = (base: string) => fetch(`${base}${path}`, { method, headers, body: form });
 
   const res = await retryOnRedirectDowngrade(await doFetch(serverUrl), serverUrl, doFetch);
-  if (res.status === 401) throw new Error('UNAUTHORIZED');
+  if (res.status === 401) throw unauthorized();
   if (!res.ok) {
     const text = await res.text().catch(() => res.statusText);
     throw new Error(`${res.status}: ${text}`);
@@ -695,7 +709,7 @@ export const api = {
       }
     };
     const res = await fetch(`${serverUrl}/api/auth/refresh`, { method: 'POST', headers });
-    if (res.status === 401) throw new Error('UNAUTHORIZED');
+    if (res.status === 401) throw unauthorized();
     const fromPost = await readToken(res);
     if (fromPost) return fromPost;
     // Pre-v3.25 servers answer the POST with 405 (both the GET-only API route
@@ -704,7 +718,7 @@ export const api = {
     // answered 200 with the SPA's HTML shell (checked on a live v3.32.0
     // server), so only a JSON body carrying access_token counts as success.
     const legacy = await fetch(`${serverUrl}/api/auth/refresh`, { method: 'GET', headers });
-    if (legacy.status === 401) throw new Error('UNAUTHORIZED');
+    if (legacy.status === 401) throw unauthorized();
     const fromGet = await readToken(legacy);
     if (fromGet) return fromGet;
     throw new Error(`refresh failed: POST ${res.status}, GET ${legacy.status}`);

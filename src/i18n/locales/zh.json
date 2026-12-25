@@ -1,4 +1,8 @@
 {
+  "session": {
+    "expiredTitle": "已退出登录",
+    "expiredMsg": "您的登录已失效，请重新登录。"
+  },
   "common": {
     "cancel": "取消",
     "clearAll": "全部清除",

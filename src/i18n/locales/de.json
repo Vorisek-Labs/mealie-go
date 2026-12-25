@@ -1,4 +1,8 @@
 {
+  "session": {
+    "expiredTitle": "Abgemeldet",
+    "expiredMsg": "Deine Anmeldung ist nicht mehr gültig. Bitte melde dich erneut an."
+  },
   "common": {
     "cancel": "Abbrechen",
     "clearAll": "Alle löschen",
