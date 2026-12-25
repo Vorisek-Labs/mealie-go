@@ -1,4 +1,8 @@
 {
+  "session": {
+    "expiredTitle": "Signed out",
+    "expiredMsg": "Your sign-in is no longer valid. Please sign in again."
+  },
   "common": {
     "cancel": "Cancel",
     "clearAll": "Clear all",

@@ -1,4 +1,8 @@
 {
+  "session": {
+    "expiredTitle": "Déconnecté",
+    "expiredMsg": "Votre session n’est plus valide. Veuillez vous reconnecter."
+  },
   "common": {
     "cancel": "Annuler",
     "clearAll": "Tout effacer",

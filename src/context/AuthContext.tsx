@@ -1,8 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import {
-  api, getServerUrl, getToken, saveServerUrl, saveToken, clearCredentials,
+  api, getServerUrl, getToken, saveServerUrl, saveToken, clearCredentials, setUnauthorizedListener,
 } from '../lib/mealieApi';
+import i18n from '../i18n';
 import { clearRecipeFilterOptionsCache } from '../hooks/useRecipeFilterOptions';
 import type { UserProfile } from '../types';
 
@@ -155,6 +156,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setServerUrl('');
     setToken('');
   }, []);
+
+  // Confirmed with /users/self first, so a single route answering 401 can't sign
+  // anyone out. The ref also stops that check from re-triggering itself.
+  const checkingRef = useRef(false);
+  useEffect(() => {
+    setUnauthorizedListener(async () => {
+      if (!signedInRef.current || checkingRef.current) return;
+      checkingRef.current = true;
+      try {
+        await api.getSelf();
+      } catch (e) {
+        if (signedInRef.current && e instanceof Error && e.message === 'UNAUTHORIZED') {
+          await logout();
+          Alert.alert(i18n.t('session.expiredTitle'), i18n.t('session.expiredMsg'));
+        }
+      } finally {
+        checkingRef.current = false;
+      }
+    });
+    return () => setUnauthorizedListener(null);
+  }, [logout]);
 
   return (
     <AuthContext.Provider value={{ user, serverUrl, token, loading, justSignedIn, signIn, logout }}>
