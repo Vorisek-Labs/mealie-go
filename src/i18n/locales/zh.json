@@ -4,6 +4,7 @@
     "expiredMsg": "您的登录已失效，请重新登录。"
   },
   "common": {
+    "timeout": "服务器响应超时。",
     "cancel": "取消",
     "clearAll": "全部清除",
     "apply": "应用",

@@ -4,6 +4,7 @@
     "expiredMsg": "Votre session n’est plus valide. Veuillez vous reconnecter."
   },
   "common": {
+    "timeout": "Le serveur a mis trop de temps à répondre.",
     "cancel": "Annuler",
     "clearAll": "Tout effacer",
     "apply": "Appliquer",

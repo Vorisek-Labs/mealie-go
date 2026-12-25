@@ -4,6 +4,7 @@
     "expiredMsg": "Your sign-in is no longer valid. Please sign in again."
   },
   "common": {
+    "timeout": "The server took too long to respond.",
     "cancel": "Cancel",
     "clearAll": "Clear all",
     "apply": "Apply",
