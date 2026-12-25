@@ -9,6 +9,7 @@ import type {
   CreateFoodInput, CreateUnitInput, ParsedIngredient, RecipeComment, ShoppingLabel,
   UserRatingSummary, RecipeShareToken, RecipeSuggestion,
 } from '../types';
+import i18n from '../i18n';
 import { normalizeItemChanges, type ShoppingItemChanges } from './shoppingItems';
 
 const SERVER_URL_KEY = 'mealie_go.server_url';
@@ -238,7 +239,27 @@ function unauthorized(): Error {
   return new Error('UNAUTHORIZED');
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+// A server that accepts the connection and then never answers would otherwise
+// leave a screen spinning forever. Writes and whole-library reads get longer.
+const READ_TIMEOUT_MS = 30_000;
+const SLOW_TIMEOUT_MS = 90_000;
+
+async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs = READ_TIMEOUT_MS): Promise<Response> {
+  if (!timeoutMs) return fetch(url, init);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (e) {
+    if (controller.signal.aborted) throw new Error(i18n.t('common.timeout'));
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// timeoutMs 0 means no limit, for calls where the server does long work.
+async function request<T>(path: string, options: RequestInit & { timeoutMs?: number } = {}): Promise<T> {
   const [serverUrl, token, proxyHeaders] = await Promise.all([getServerUrl(), getToken(), getProxyHeaders()]);
   const headers = {
     ...headersToRecord(proxyHeaders),
@@ -246,7 +267,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     Authorization: `Bearer ${token}`,
     ...(options.headers as Record<string, string>),
   };
-  const doFetch = (base: string) => fetch(`${base}${path}`, { ...options, headers });
+  const slow = (options.method ?? 'GET') !== 'GET' || path.includes('perPage=-1');
+  const timeoutMs = options.timeoutMs ?? (slow ? SLOW_TIMEOUT_MS : READ_TIMEOUT_MS);
+  const doFetch = (base: string) => fetchWithTimeout(`${base}${path}`, { ...options, headers }, timeoutMs);
 
   const res = await retryOnRedirectDowngrade(await doFetch(serverUrl), serverUrl, doFetch);
   if (res.status === 401) throw unauthorized();
@@ -498,7 +521,7 @@ export async function login(
     ...headersToRecord(proxyHeaders),
     'Content-Type': 'application/x-www-form-urlencoded',
   };
-  const attempt = (b: string) => fetch(`${b}/api/auth/token`, { method: 'POST', headers, body: body.toString() });
+  const attempt = (b: string) => fetchWithTimeout(`${b}/api/auth/token`, { method: 'POST', headers, body: body.toString() });
 
   let res = await attempt(base);
   let resolvedBase = base;
@@ -566,7 +589,7 @@ export interface AppInfo {
 export async function getAppInfo(serverUrl: string, proxyHeaders: ProxyHeader[] = []): Promise<AppInfo | null> {
   const base = serverUrl.replace(/\/$/, '');
   try {
-    const res = await fetch(`${base}/api/app/about`, { headers: headersToRecord(proxyHeaders) });
+    const res = await fetchWithTimeout(`${base}/api/app/about`, { headers: headersToRecord(proxyHeaders) });
     if (!res.ok) return null;
     return await res.json() as AppInfo;
   } catch {
@@ -623,7 +646,7 @@ export interface NativeOidcConfig {
 // caller falls back to the WebView flow.
 export async function getNativeOidcConfig(serverUrl: string, proxyHeaders: ProxyHeader[] = []): Promise<NativeOidcConfig | null> {
   try {
-    const res = await fetch(`${serverUrl}/api/auth/oauth/native/config`, {
+    const res = await fetchWithTimeout(`${serverUrl}/api/auth/oauth/native/config`, {
       headers: { ...headersToRecord(proxyHeaders), Accept: 'application/json' },
     });
     if (!res.ok) return null;
@@ -640,7 +663,7 @@ export async function exchangeNativeOidcCode(
   proxyHeaders: ProxyHeader[],
   body: { code: string; code_verifier: string; redirect_uri: string; nonce: string },
 ): Promise<string> {
-  const res = await fetch(`${serverUrl}/api/auth/oauth/native/token`, {
+  const res = await fetchWithTimeout(`${serverUrl}/api/auth/oauth/native/token`, {
     method: 'POST',
     headers: { ...headersToRecord(proxyHeaders), 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(body),
@@ -708,7 +731,7 @@ export const api = {
         return null;
       }
     };
-    const res = await fetch(`${serverUrl}/api/auth/refresh`, { method: 'POST', headers });
+    const res = await fetchWithTimeout(`${serverUrl}/api/auth/refresh`, { method: 'POST', headers });
     if (res.status === 401) throw unauthorized();
     const fromPost = await readToken(res);
     if (fromPost) return fromPost;
@@ -717,7 +740,7 @@ export const api = {
     // something else, so any non-401 failure tries GET. On v3.25+ a GET is
     // answered 200 with the SPA's HTML shell (checked on a live v3.32.0
     // server), so only a JSON body carrying access_token counts as success.
-    const legacy = await fetch(`${serverUrl}/api/auth/refresh`, { method: 'GET', headers });
+    const legacy = await fetchWithTimeout(`${serverUrl}/api/auth/refresh`, { method: 'GET', headers });
     if (legacy.status === 401) throw unauthorized();
     const fromGet = await readToken(legacy);
     if (fromGet) return fromGet;
@@ -789,7 +812,7 @@ export const api = {
     if (slug !== null) return slug;
     // Pre-v3.13.0 server. request() also brings the 405 redirect-downgrade retry.
     try {
-      return await request<string>('/api/recipes/create/url', { method: 'POST', body });
+      return await request<string>('/api/recipes/create/url', { method: 'POST', body, timeoutMs: 0 });
     } catch (e) {
       throw asImportError(e);
     }
@@ -1040,6 +1063,7 @@ export const api = {
     request<ParsedIngredient[]>('/api/parser/ingredients', {
       method: 'POST',
       body: JSON.stringify({ parser, ingredients }),
+      timeoutMs: 0,
     }),
 
   // Multipart image-to-recipe creation. Requires the server's group to have

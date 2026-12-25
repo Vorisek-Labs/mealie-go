@@ -1402,6 +1402,12 @@ At the end of every session, commit all changes AND update the Current Build Sta
 
 **Session (latest) — 2026-12-23**
 
+### Session 2026-12-25 — expired sign-in and request time limits, v1.10.3
+- A 401 mid-session is confirmed against `/api/users/self`, then the app signs out with a message (#9).
+- `request()` gives up after 30s (90s for writes and `perPage=-1` reads). Long server-side work must pass
+  `timeoutMs: 0` (URL import, ingredient parsing). Multipart uploads and SSE imports have no limit.
+- versionCode 41.
+
 ### Session 2026-12-23 — collapsible attachments, v1.10.2 (issue #5 follow-up)
 - The attachment list on the recipe screen has a Show attachments (N) / Hide attachments button, and
   Settings > Attachments chooses whether it starts hidden (default, Ken's call) or shown. Same pattern

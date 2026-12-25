@@ -4,6 +4,7 @@
     "expiredMsg": "Deine Anmeldung ist nicht mehr gültig. Bitte melde dich erneut an."
   },
   "common": {
+    "timeout": "Der Server hat zu lange nicht geantwortet.",
     "cancel": "Abbrechen",
     "clearAll": "Alle löschen",
     "apply": "Anwenden",
