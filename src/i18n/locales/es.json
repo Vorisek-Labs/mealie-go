@@ -4,6 +4,7 @@
     "expiredMsg": "Tu sesión ya no es válida. Vuelve a iniciar sesión."
   },
   "common": {
+    "timeout": "El servidor tardó demasiado en responder.",
     "cancel": "Cancelar",
     "clearAll": "Borrar todo",
     "apply": "Aplicar",
@@ -20,7 +21,8 @@
     "savedMsg": "Guardado en tu dispositivo.",
     "saveFailedTitle": "No se pudo guardar",
     "saveFailedMsg": "No se pudo guardar el archivo.",
-    "sharingUnavailable": "Compartir no está disponible en este dispositivo."
+    "sharingUnavailable": "Compartir no está disponible en este dispositivo.",
+    "save": "Guardar"
   },
   "time": {
     "hrMin": "{{hours}} h {{minutes}} min",
@@ -262,7 +264,9 @@
     "addWeeksButtonNone": "Selecciona una semana",
     "mealPlanWeeksAddedMsg_one": "Se añadieron los ingredientes de {{count}} receta de tu plan de comidas.",
     "mealPlanWeeksAddedMsg_other": "Se añadieron los ingredientes de {{count}} recetas de tu plan de comidas.",
-    "mealPlanWeeksEmptyMsg": "No había recetas planificadas para la(s) semana(s) seleccionada(s)."
+    "mealPlanWeeksEmptyMsg": "No había recetas planificadas para la(s) semana(s) seleccionada(s).",
+    "editQuantity": "Cambiar cantidad",
+    "genericQuantityError": "No se pudo cambiar la cantidad"
   },
   "cookbooks": {
     "title": "Recetarios",
@@ -413,7 +417,9 @@
     "imageSavedTitle": "Guardado",
     "imageSavedMsg": "Guardado en {{uri}}",
     "imageSaveFailedTitle": "No se pudo guardar",
-    "imageSaveFailedMsg": "No se pudo guardar el archivo."
+    "imageSaveFailedMsg": "No se pudo guardar el archivo.",
+    "addToPlanButton": "Añadir al plan de comidas",
+    "addedToPlanMsg": "Añadido a tu plan de comidas."
   },
   "ingredientReview": {
     "genericParseError": "No se pudieron analizar los ingredientes",
@@ -527,7 +533,16 @@
     "signOut": "Cerrar sesión",
     "signOutTitle": "Cerrar sesión",
     "signOutConfirm": "¿Desconectar de este servidor Mealie?",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "accentColor": "Color de acento",
+    "rateApp": "Valorar Mealie Go",
+    "accent": {
+      "orange": "Naranja",
+      "green": "Verde",
+      "blue": "Azul",
+      "purple": "Morado",
+      "red": "Rojo"
+    }
   },
   "welcome": {
     "title": "Bienvenido a Mealie Go",

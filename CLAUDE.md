@@ -1402,6 +1402,12 @@ At the end of every session, commit all changes AND update the Current Build Sta
 
 **Session (latest) — 2026-12-23**
 
+### Session 2026-12-25 — expired sign-in and request time limits, v1.10.3
+- A 401 mid-session is confirmed against `/api/users/self`, then the app signs out with a message (#9).
+- `request()` gives up after 30s (90s for writes and `perPage=-1` reads). Long server-side work must pass
+  `timeoutMs: 0` (URL import, ingredient parsing). Multipart uploads and SSE imports have no limit.
+- versionCode 41.
+
 ### Session 2026-12-23 — collapsible attachments, v1.10.2 (issue #5 follow-up)
 - The attachment list on the recipe screen has a Show attachments (N) / Hide attachments button, and
   Settings > Attachments chooses whether it starts hidden (default, Ken's call) or shown. Same pattern
@@ -2474,3 +2480,12 @@ All source files scaffolded and ready for `npm install + prebuild`:
 ---
 
 *Last updated: 2026-07-09*
+
+### v1.11.0: accent color and rating prompt (from Play reviews)
+- `ACCENTS` in `src/theme` now has five choices, picked in Settings, saved as `mealie_go.accent`. Orange stays the default.
+- `src/lib/reviewPrompt.ts`: Play's in-app rating dialog is requested once, after the third time a recipe is cooked
+  through in Cook Mode or added to a shopping list. Settings has a "Rate Mealie Go" row. `expo-store-review` is native,
+  so run `npx expo prebuild --platform android` before the first build with it.
+- Also in 1.11.0 (versionCode 43): add to meal plan from the recipe screen, edit a shopping item's quantity, and the
+  servings chosen on a recipe carry over to the shopping list (`recipeIncrementQuantity`; a fractional one is removed
+  whole). Mealie's meal plan entries store no servings. Play reviews come in per language: query every language.

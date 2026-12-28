@@ -3,6 +3,7 @@ import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'rea
 import { useKeepAwake } from 'expo-keep-awake';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { maybeRequestReview } from '../lib/reviewPrompt';
 import StepContent from './StepContent';
 import { radius, spacing, typography, makeStyles } from '../theme';
 
@@ -37,13 +38,19 @@ function CookModeContent({ onClose, recipeName, steps, transformStepText, ingred
   const atStart = stepIndex === 0;
   const atEnd = stepIndex === total - 1;
 
+  // Closing on the last step means the recipe was cooked through.
+  const close = () => {
+    onClose();
+    if (total > 0 && atEnd) maybeRequestReview();
+  };
+
   const goPrev = () => setStepIndex(i => Math.max(0, i - 1));
   const goNext = () => setStepIndex(i => Math.min(total - 1, i + 1));
 
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.headerBtn} onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+        <TouchableOpacity style={styles.headerBtn} onPress={close} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
           <Text style={styles.headerBtnText}>✕</Text>
         </TouchableOpacity>
         <Text style={styles.recipeName} numberOfLines={1}>{recipeName}</Text>

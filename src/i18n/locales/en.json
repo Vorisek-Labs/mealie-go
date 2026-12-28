@@ -4,6 +4,7 @@
     "expiredMsg": "Your sign-in is no longer valid. Please sign in again."
   },
   "common": {
+    "timeout": "The server took too long to respond.",
     "cancel": "Cancel",
     "clearAll": "Clear all",
     "apply": "Apply",
@@ -20,7 +21,8 @@
     "savedMsg": "Saved to your device.",
     "saveFailedTitle": "Couldn't save",
     "saveFailedMsg": "The file could not be saved.",
-    "sharingUnavailable": "Sharing is not available on this device."
+    "sharingUnavailable": "Sharing is not available on this device.",
+    "save": "Save"
   },
   "time": {
     "hrMin": "{{hours}} hr {{minutes}} min",
@@ -245,7 +247,9 @@
     "addWeeksButtonNone": "Select a week",
     "mealPlanWeeksAddedMsg_one": "Added ingredients for {{count}} recipe from your meal plan.",
     "mealPlanWeeksAddedMsg_other": "Added ingredients for {{count}} recipes from your meal plan.",
-    "mealPlanWeeksEmptyMsg": "No recipes were planned for the selected week(s)."
+    "mealPlanWeeksEmptyMsg": "No recipes were planned for the selected week(s).",
+    "editQuantity": "Change quantity",
+    "genericQuantityError": "Could not change the quantity"
   },
   "recipeEdit": {
     "genericLoadErrorTitle": "Could not load recipe",
@@ -374,7 +378,9 @@
     "imageSavedTitle": "Saved",
     "imageSavedMsg": "Saved to {{uri}}",
     "imageSaveFailedTitle": "Couldn't save",
-    "imageSaveFailedMsg": "The file could not be saved."
+    "imageSaveFailedMsg": "The file could not be saved.",
+    "addToPlanButton": "Add to meal plan",
+    "addedToPlanMsg": "Added to your meal plan."
   },
   "ingredientReview": {
     "genericParseError": "Could not parse ingredients",
@@ -527,7 +533,16 @@
     "signOut": "Sign Out",
     "signOutTitle": "Sign out",
     "signOutConfirm": "Disconnect from this Mealie server?",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "accentColor": "Accent color",
+    "rateApp": "Rate Mealie Go",
+    "accent": {
+      "orange": "Orange",
+      "green": "Green",
+      "blue": "Blue",
+      "purple": "Purple",
+      "red": "Red"
+    }
   },
   "welcome": {
     "title": "Welcome to Mealie Go",

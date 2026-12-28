@@ -4,6 +4,7 @@
     "expiredMsg": "Deine Anmeldung ist nicht mehr gültig. Bitte melde dich erneut an."
   },
   "common": {
+    "timeout": "Der Server hat zu lange nicht geantwortet.",
     "cancel": "Abbrechen",
     "clearAll": "Alle löschen",
     "apply": "Anwenden",
@@ -20,7 +21,8 @@
     "savedMsg": "Auf deinem Gerät gespeichert.",
     "saveFailedTitle": "Speichern fehlgeschlagen",
     "saveFailedMsg": "Die Datei konnte nicht gespeichert werden.",
-    "sharingUnavailable": "Teilen ist auf diesem Gerät nicht verfügbar."
+    "sharingUnavailable": "Teilen ist auf diesem Gerät nicht verfügbar.",
+    "save": "Speichern"
   },
   "time": {
     "hrMin": "{{hours}} Std. {{minutes}} Min.",
@@ -262,7 +264,9 @@
     "addWeeksButtonNone": "Woche auswählen",
     "mealPlanWeeksAddedMsg_one": "Zutaten für {{count}} Rezept aus deinem Essensplan wurden hinzugefügt.",
     "mealPlanWeeksAddedMsg_other": "Zutaten für {{count}} Rezepte aus deinem Essensplan wurden hinzugefügt.",
-    "mealPlanWeeksEmptyMsg": "Für die ausgewählte(n) Woche(n) waren keine Rezepte geplant."
+    "mealPlanWeeksEmptyMsg": "Für die ausgewählte(n) Woche(n) waren keine Rezepte geplant.",
+    "editQuantity": "Menge ändern",
+    "genericQuantityError": "Menge konnte nicht geändert werden"
   },
   "cookbooks": {
     "title": "Kochbücher",
@@ -413,7 +417,9 @@
     "imageSavedTitle": "Gespeichert",
     "imageSavedMsg": "Gespeichert unter {{uri}}",
     "imageSaveFailedTitle": "Speichern fehlgeschlagen",
-    "imageSaveFailedMsg": "Die Datei konnte nicht gespeichert werden."
+    "imageSaveFailedMsg": "Die Datei konnte nicht gespeichert werden.",
+    "addToPlanButton": "Zum Essensplan hinzufügen",
+    "addedToPlanMsg": "Zum Essensplan hinzugefügt."
   },
   "ingredientReview": {
     "genericParseError": "Zutaten konnten nicht analysiert werden",
@@ -527,7 +533,16 @@
     "signOut": "Abmelden",
     "signOutTitle": "Abmelden",
     "signOutConfirm": "Verbindung zu diesem Mealie-Server trennen?",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "accentColor": "Akzentfarbe",
+    "rateApp": "Mealie Go bewerten",
+    "accent": {
+      "orange": "Orange",
+      "green": "Grün",
+      "blue": "Blau",
+      "purple": "Lila",
+      "red": "Rot"
+    }
   },
   "welcome": {
     "title": "Willkommen bei Mealie Go",

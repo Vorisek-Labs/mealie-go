@@ -12,7 +12,8 @@ import { api } from '../lib/mealieApi';
 import { localIsoDate } from '../lib/localDate';
 import { findPossibleMatchIds } from '../lib/shoppingMatch';
 import { groupByLabel } from '../lib/shoppingGroups';
-import { itemLabel } from '../lib/shoppingItems';
+import { itemLabel, roundQty } from '../lib/shoppingItems';
+import QuantityModal from '../components/QuantityModal';
 import EmptyState from '../components/EmptyState';
 import { radius, spacing, typography, makeStyles, useTheme } from '../theme';
 import type { RecipeSummary, ShoppingListItem, ShoppingListRecipeRef } from '../types';
@@ -46,13 +47,14 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
   const { listId, listName } = route.params;
   const {
     list, labels, loading, error, refresh,
-    addItem, toggleItem, deleteItem,
+    addItem, toggleItem, setQuantity, deleteItem,
     addFromMealPlanWeeks, addRecipes, removeRecipe, mergeDuplicates, duplicateCount,
   } = useShoppingListDetail(listId);
 
   const [newItem, setNewItem] = useState('');
   const [newQty, setNewQty] = useState('');
   const [adding, setAdding] = useState(false);
+  const [editingItem, setEditingItem] = useState<ShoppingListItem | null>(null);
   const [activeRecipeFilter, setActiveRecipeFilter] = useState<string | null>(null);
   const [removingRecipeId, setRemovingRecipeId] = useState<string | null>(null);
 
@@ -81,6 +83,16 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
       Alert.alert(t('common.error'), e instanceof Error ? e.message : t('shopping.genericAddItemError'));
     } finally {
       setAdding(false);
+    }
+  };
+
+  const saveQuantity = async (quantity: number) => {
+    if (!editingItem) return;
+    try {
+      await setQuantity(editingItem, quantity);
+      setEditingItem(null);
+    } catch (e) {
+      Alert.alert(t('common.error'), e instanceof Error ? e.message : t('shopping.genericQuantityError'));
     }
   };
 
@@ -233,7 +245,7 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
             setRemovingRecipeId(ref.recipeId);
             try {
               if (activeRecipeFilter === ref.recipeId) setActiveRecipeFilter(null);
-              await removeRecipe(ref.recipeId);
+              await removeRecipe(ref.recipeId, Number.isInteger(ref.recipeQuantity) ? 1 : ref.recipeQuantity);
             } catch (e) {
               Alert.alert(t('common.error'), e instanceof Error ? e.message : t('shopping.genericRemoveRecipeError'));
             } finally {
@@ -287,9 +299,14 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
             <Text style={styles.possibleMatchIcon}>≈</Text>
           </TouchableOpacity>
         ) : null}
-        {item.quantity ? (
-          <Text style={styles.itemQty}>×{item.quantity}</Text>
-        ) : null}
+        <TouchableOpacity
+          onPress={() => setEditingItem(item)}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          accessibilityRole="button"
+          accessibilityLabel={t('shopping.editQuantity')}
+        >
+          <Text style={styles.itemQty}>{item.quantity ? `×${roundQty(item.quantity)} ✎` : '✎'}</Text>
+        </TouchableOpacity>
       </TouchableOpacity>
     );
   };
@@ -334,7 +351,7 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
                 <View key={ref.id} style={[styles.recipeChip, active && styles.recipeChipActive]}>
                   <TouchableOpacity onPress={() => toggleRecipeFilter(ref.recipeId)}>
                     <Text style={[styles.recipeChipText, active && styles.recipeChipTextActive]} numberOfLines={1}>
-                      {ref.recipe.name}{ref.recipeQuantity > 1 ? ` ×${ref.recipeQuantity}` : ''}
+                      {ref.recipe.name}{ref.recipeQuantity !== 1 ? ` ×${roundQty(ref.recipeQuantity)}` : ''}
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
@@ -437,6 +454,15 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
           }
         </TouchableOpacity>
       </View>
+
+      {editingItem && (
+        <QuantityModal
+          name={itemLabel(editingItem) ?? t('shopping.itemFallback')}
+          initial={editingItem.quantity ?? 0}
+          onSave={saveQuantity}
+          onClose={() => setEditingItem(null)}
+        />
+      )}
 
       <Modal
         visible={showAddRecipes}

@@ -4,6 +4,7 @@
     "expiredMsg": "لم يعد تسجيل دخولك صالحًا. يرجى تسجيل الدخول مرة أخرى."
   },
   "common": {
+    "timeout": "استغرق الخادم وقتًا طويلاً للرد.",
     "cancel": "إلغاء",
     "clearAll": "مسح الكل",
     "apply": "تطبيق",
@@ -20,7 +21,8 @@
     "savedMsg": "تم الحفظ على جهازك.",
     "saveFailedTitle": "تعذر الحفظ",
     "saveFailedMsg": "تعذر حفظ الملف.",
-    "sharingUnavailable": "المشاركة غير متاحة على هذا الجهاز."
+    "sharingUnavailable": "المشاركة غير متاحة على هذا الجهاز.",
+    "save": "حفظ"
   },
   "time": {
     "hrMin": "{{hours}} س {{minutes}} د",
@@ -255,7 +257,9 @@
     "addWeeksButton_other": "إضافة {{count}} أسبوع",
     "addWeeksButtonNone": "اختر أسبوعًا",
     "mealPlanWeeksAddedMsg_other": "تمت إضافة مكونات {{count}} وصفة من خطة وجباتك.",
-    "mealPlanWeeksEmptyMsg": "لم تكن هناك وصفات مخططة للأسبوع (الأسابيع) المحددة."
+    "mealPlanWeeksEmptyMsg": "لم تكن هناك وصفات مخططة للأسبوع (الأسابيع) المحددة.",
+    "editQuantity": "تغيير الكمية",
+    "genericQuantityError": "تعذّر تغيير الكمية"
   },
   "cookbooks": {
     "title": "كتب الطبخ",
@@ -406,7 +410,9 @@
     "imageSavedTitle": "تم الحفظ",
     "imageSavedMsg": "تم الحفظ في {{uri}}",
     "imageSaveFailedTitle": "تعذر الحفظ",
-    "imageSaveFailedMsg": "تعذر حفظ الملف."
+    "imageSaveFailedMsg": "تعذر حفظ الملف.",
+    "addToPlanButton": "إضافة إلى خطة الوجبات",
+    "addedToPlanMsg": "تمت الإضافة إلى خطة وجباتك."
   },
   "ingredientReview": {
     "genericParseError": "تعذر تحليل المكوّنات",
@@ -519,7 +525,16 @@
     "signOut": "تسجيل الخروج",
     "signOutTitle": "تسجيل الخروج",
     "signOutConfirm": "هل تريد قطع الاتصال بخادم Mealie هذا؟",
-    "cancel": "إلغاء"
+    "cancel": "إلغاء",
+    "accentColor": "لون التمييز",
+    "rateApp": "قيّم Mealie Go",
+    "accent": {
+      "orange": "برتقالي",
+      "green": "أخضر",
+      "blue": "أزرق",
+      "purple": "بنفسجي",
+      "red": "أحمر"
+    }
   },
   "welcome": {
     "title": "مرحبًا بك في Mealie Go",

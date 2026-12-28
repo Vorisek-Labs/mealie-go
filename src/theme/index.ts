@@ -37,6 +37,22 @@ export const ACCENTS: Record<string, Record<Scheme, Accent>> = {
     // Darkened so white text on it, and the colour itself on white, pass 4.5:1.
     light: { primary: '#BC5516', primaryLight: '#D96A24', primaryDark: '#9A4410' },
   },
+  green: {
+    dark: { primary: '#5FB878', primaryLight: '#82CC96', primaryDark: '#3F945A' },
+    light: { primary: '#2C7A4B', primaryLight: '#39955D', primaryDark: '#1F5C37' },
+  },
+  blue: {
+    dark: { primary: '#5B9BF0', primaryLight: '#85B5F5', primaryDark: '#3B78CC' },
+    light: { primary: '#2563B8', primaryLight: '#3478D4', primaryDark: '#1B4C91' },
+  },
+  purple: {
+    dark: { primary: '#A98BE8', primaryLight: '#C0A9F0', primaryDark: '#8566C8' },
+    light: { primary: '#7447B8', primaryLight: '#8A5DD0', primaryDark: '#5A3492' },
+  },
+  red: {
+    dark: { primary: '#EC7580', primaryLight: '#F29AA2', primaryDark: '#C8505C' },
+    light: { primary: '#B8323F', primaryLight: '#D04552', primaryDark: '#93232E' },
+  },
 };
 export const DEFAULT_ACCENT = 'orange';
 
@@ -94,7 +110,20 @@ export async function getSavedThemePreference(): Promise<ThemePreference> {
   }
 }
 
+const ACCENT_KEY = 'mealie_go.accent';
+
+export async function getSavedAccent(): Promise<string> {
+  try {
+    const v = await AsyncStorage.getItem(ACCENT_KEY);
+    return v && v in ACCENTS ? v : DEFAULT_ACCENT;
+  } catch {
+    return DEFAULT_ACCENT;
+  }
+}
+
 interface ThemeContextValue {
+  accent: string;
+  setAccent: (a: string) => Promise<void>;
   colors: Colors;
   scheme: Scheme;
   preference: ThemePreference;
@@ -106,24 +135,36 @@ const ThemeContext = createContext<ThemeContextValue>({
   scheme: 'dark',
   preference: 'system',
   setPreference: async () => {},
+  accent: DEFAULT_ACCENT,
+  setAccent: async () => {},
 });
 
-export function ThemeProvider({ children, initialPreference = 'system' }: {
+export function ThemeProvider({ children, initialPreference = 'system', initialAccent = DEFAULT_ACCENT }: {
   children: React.ReactNode;
   initialPreference?: ThemePreference;
+  initialAccent?: string;
 }) {
+  const [accent, setAccentState] = useState(initialAccent);
   const system = useColorScheme();
   const [preference, setPreferenceState] = useState<ThemePreference>(initialPreference);
   // The app was dark-only, so an unknown system scheme stays dark.
   const scheme: Scheme = preference === 'system' ? (system === 'light' ? 'light' : 'dark') : preference;
-  const colors = useMemo(() => buildColors(scheme), [scheme]);
+  const colors = useMemo(() => buildColors(scheme, accent), [scheme, accent]);
 
   const setPreference = useCallback(async (p: ThemePreference) => {
     setPreferenceState(p);
     try { await AsyncStorage.setItem(THEME_KEY, p); } catch { /* the choice still applies this session */ }
   }, []);
 
-  const value = useMemo(() => ({ colors, scheme, preference, setPreference }), [colors, scheme, preference, setPreference]);
+  const setAccent = useCallback(async (a: string) => {
+    setAccentState(a);
+    try { await AsyncStorage.setItem(ACCENT_KEY, a); } catch { /* the choice still applies this session */ }
+  }, []);
+
+  const value = useMemo(
+    () => ({ colors, scheme, preference, setPreference, accent, setAccent }),
+    [colors, scheme, preference, setPreference, accent, setAccent],
+  );
   return React.createElement(ThemeContext.Provider, { value }, children);
 }
 

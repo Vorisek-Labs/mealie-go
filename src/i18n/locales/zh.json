@@ -4,6 +4,7 @@
     "expiredMsg": "您的登录已失效，请重新登录。"
   },
   "common": {
+    "timeout": "服务器响应超时。",
     "cancel": "取消",
     "clearAll": "全部清除",
     "apply": "应用",
@@ -20,7 +21,8 @@
     "savedMsg": "已保存到您的设备。",
     "saveFailedTitle": "保存失败",
     "saveFailedMsg": "无法保存该文件。",
-    "sharingUnavailable": "此设备不支持分享。"
+    "sharingUnavailable": "此设备不支持分享。",
+    "save": "保存"
   },
   "time": {
     "hrMin": "{{hours}} 小时 {{minutes}} 分钟",
@@ -255,7 +257,9 @@
     "addWeeksButton_other": "添加 {{count}} 周",
     "addWeeksButtonNone": "选择一周",
     "mealPlanWeeksAddedMsg_other": "已从您的膳食计划中添加 {{count}} 个食谱的食材。",
-    "mealPlanWeeksEmptyMsg": "所选周内没有计划的食谱。"
+    "mealPlanWeeksEmptyMsg": "所选周内没有计划的食谱。",
+    "editQuantity": "修改数量",
+    "genericQuantityError": "无法修改数量"
   },
   "cookbooks": {
     "title": "食谱集",
@@ -406,7 +410,9 @@
     "imageSavedTitle": "已保存",
     "imageSavedMsg": "已保存到 {{uri}}",
     "imageSaveFailedTitle": "保存失败",
-    "imageSaveFailedMsg": "无法保存该文件。"
+    "imageSaveFailedMsg": "无法保存该文件。",
+    "addToPlanButton": "添加到膳食计划",
+    "addedToPlanMsg": "已添加到膳食计划。"
   },
   "ingredientReview": {
     "genericParseError": "无法解析食材",
@@ -519,7 +525,16 @@
     "signOut": "退出登录",
     "signOutTitle": "退出登录",
     "signOutConfirm": "断开与此 Mealie 服务器的连接？",
-    "cancel": "取消"
+    "cancel": "取消",
+    "accentColor": "强调色",
+    "rateApp": "给 Mealie Go 评分",
+    "accent": {
+      "orange": "橙色",
+      "green": "绿色",
+      "blue": "蓝色",
+      "purple": "紫色",
+      "red": "红色"
+    }
   },
   "welcome": {
     "title": "欢迎使用 Mealie Go",
