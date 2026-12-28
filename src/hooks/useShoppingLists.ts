@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/mealieApi';
+import { baseServings, getPlannedServings, plannedFor } from '../lib/planServings';
 import { planMerge } from '../lib/shoppingMerge';
 import { applyItemChanges } from '../lib/shoppingItems';
 import type { ShoppingLabel, ShoppingList, ShoppingListItem, ShoppingListWithItems } from '../types';
@@ -62,6 +63,14 @@ export function useShoppingListDetail(listId: string) {
 
   useEffect(() => { refresh(); }, [refresh]);
 
+  // Re-reads with no spinner, for coming back to a list that was left open: recipes may
+  // have been added to it from another tab. A failure keeps what's shown.
+  const reload = useCallback(async () => {
+    try {
+      setList(await api.getShoppingList(listId));
+    } catch { /* pull to refresh reports errors */ }
+  }, [listId]);
+
   // Mealie answers with what it changed (created / updated / deleted items), not with the item. Adding
   // text that is already on the list makes Mealie merge it into that line and report it as updated, so
   // apply all three kinds rather than assuming one new item.
@@ -78,10 +87,14 @@ export function useShoppingListDetail(listId: string) {
     setList(prev => prev ? { ...prev, listItems: applyItemChanges(prev.listItems, effective) } : prev);
   }, []);
 
-  const setQuantity = useCallback(async (item: ShoppingListItem, quantity: number) => {
-    const changes = await api.updateShoppingItem(item.id, { ...item, quantity });
+  // `labelId` null removes the item's own category; undefined leaves it alone.
+  const editItem = useCallback(async (item: ShoppingListItem, quantity: number, labelId?: string | null) => {
+    const edit = labelId === undefined
+      ? { quantity }
+      : { quantity, labelId: labelId as string | undefined, label: undefined };
+    const changes = await api.updateShoppingItem(item.id, { ...item, ...edit });
     const reported = changes.updatedItems.some(i => i.id === item.id);
-    const effective = reported ? changes : { ...changes, updatedItems: [...changes.updatedItems, { ...item, quantity }] };
+    const effective = reported ? changes : { ...changes, updatedItems: [...changes.updatedItems, { ...item, ...edit }] };
     setList(prev => prev ? { ...prev, listItems: applyItemChanges(prev.listItems, effective) } : prev);
   }, []);
 
@@ -108,7 +121,15 @@ export function useShoppingListDetail(listId: string) {
         .map(e => e.recipeId as string)
     )];
     if (recipeIds.length === 0) return 0;
-    await api.addRecipesToShoppingList(listId, recipeIds);
+    // Servings chosen on the meal plan scale what goes on the list; planned twice, the larger wins.
+    const planned = await getPlannedServings();
+    const scales: Record<string, number> = {};
+    for (const entry of mealPlans.flatMap(mp => mp.items)) {
+      const servings = plannedFor(planned, entry);
+      if (!entry.recipeId || !servings) continue;
+      scales[entry.recipeId] = Math.max(scales[entry.recipeId] ?? 0, servings / baseServings(entry.recipe));
+    }
+    await api.addRecipesToShoppingList(listId, recipeIds, scales);
     await refresh();
     return recipeIds.length;
   }, [listId, refresh]);
@@ -166,8 +187,8 @@ export function useShoppingListDetail(listId: string) {
   const duplicateCount = list ? planMerge(list.listItems).removedIds.length : 0;
 
   return {
-    list, labels, loading, error, refresh,
-    addItem, toggleItem, setQuantity, deleteItem,
+    list, labels, loading, error, refresh, reload,
+    addItem, toggleItem, editItem, deleteItem,
     addFromMealPlanWeeks, addRecipes, removeRecipe, mergeDuplicates, duplicateCount,
   };
 }

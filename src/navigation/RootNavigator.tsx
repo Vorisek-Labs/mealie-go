@@ -36,7 +36,7 @@ export type RootStackParams = {
 
 export type RecipesStackParams = {
   RecipesList: undefined;
-  RecipeDetail: { slug: string; name: string };
+  RecipeDetail: { slug: string; name: string; servings?: number };
   AddRecipe: undefined;
   RecipeEdit: { slug: string; name: string; autoParse?: boolean };
   RecipeSuggestions: undefined;
@@ -44,7 +44,7 @@ export type RecipesStackParams = {
 
 export type MealPlanStackParams = {
   MealPlanHome: undefined;
-  RecipeDetail: { slug: string; name: string };
+  RecipeDetail: { slug: string; name: string; servings?: number };
   RecipeEdit: { slug: string; name: string; autoParse?: boolean };
 };
 
@@ -164,9 +164,14 @@ function MainTabs() {
         tabBarLabelStyle: { fontSize: 11, fontWeight: '500' },
         tabBarLabel: TAB_LABELS[route.name] ?? route.name,
         tabBarIcon: ({ focused }) => (
-          <Text style={{ fontSize: 20, opacity: focused ? 1 : 0.5 }}>
-            {TAB_ICONS[route.name] ?? '●'}
-          </Text>
+          // The Material 3 pill behind the current tab, in the accent colour.
+          // Sized explicitly: React Navigation's icon box is narrower than the pill, and padding
+          // alone left the emoji no width, so it disappeared.
+          <View style={{ width: 56, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 999, backgroundColor: focused ? `${colors.primary}33` : 'transparent' }}>
+            <Text style={{ fontSize: 18, opacity: focused ? 1 : 0.5 }}>
+              {TAB_ICONS[route.name] ?? '●'}
+            </Text>
+          </View>
         ),
       })}
     >

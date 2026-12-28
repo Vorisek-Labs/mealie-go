@@ -16,6 +16,7 @@ const SERVER_URL_KEY = 'mealie_go.server_url';
 const TOKEN_KEY = 'mealie_go.auth_token';
 const SAVED_ACCOUNTS_KEY = 'mealie_go.saved_accounts';
 const PROXY_HEADERS_KEY = 'mealie_go.proxy_headers';
+const PROFILE_KEY = 'mealie_go.profile';
 const SAVED_PROXY_HEADERS_KEY = 'mealie_go.saved_proxy_headers';
 
 export interface SavedAccount {
@@ -191,7 +192,22 @@ export async function saveToken(token: string): Promise<void> {
   await SecureStore.setItemAsync(TOKEN_KEY, token);
 }
 
+// The signed-in user as last seen, so a launch while the server is unreachable
+// still opens the app instead of the sign-in form.
+export async function saveProfile(profile: UserProfile): Promise<void> {
+  await AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+}
+
+export async function getSavedProfile(): Promise<UserProfile | null> {
+  try {
+    return JSON.parse((await AsyncStorage.getItem(PROFILE_KEY)) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
 export async function clearCredentials(): Promise<void> {
+  await AsyncStorage.removeItem(PROFILE_KEY);
   await AsyncStorage.removeItem(SERVER_URL_KEY);
   await SecureStore.deleteItemAsync(TOKEN_KEY);
   // Session-only — the per-server "remembered" copy (if any) intentionally
@@ -258,6 +274,12 @@ async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs =
   }
 }
 
+// A proxy that can't reach Mealie answers with a whole web page. Show its title, not its source.
+function errorBody(text: string): string {
+  if (!/^\s*<(?:!doctype|html|!--)/i.test(text)) return text.slice(0, 300);
+  return /<title>([^<]*)<\/title>/i.exec(text)?.[1].trim() || 'the server returned an error page';
+}
+
 // timeoutMs 0 means no limit, for calls where the server does long work.
 async function request<T>(path: string, options: RequestInit & { timeoutMs?: number } = {}): Promise<T> {
   const [serverUrl, token, proxyHeaders] = await Promise.all([getServerUrl(), getToken(), getProxyHeaders()]);
@@ -275,7 +297,7 @@ async function request<T>(path: string, options: RequestInit & { timeoutMs?: num
   if (res.status === 401) throw unauthorized();
   if (!res.ok) {
     const text = await res.text().catch(() => res.statusText);
-    throw new Error(`${res.status}: ${text}`);
+    throw new Error(`${res.status}: ${errorBody(text)}`);
   }
   if (res.status === 204) return undefined as unknown as T;
   return res.json() as Promise<T>;
@@ -405,10 +427,10 @@ async function streamRecipeImport(
       if (xhr.status === 404 || xhr.status === 405) return settle(() => resolve(null));
       if (xhr.status === 401) return settle(() => reject(unauthorized()));
       if (GATEWAY_STATUSES.has(xhr.status)) {
-        return settle(() => reject(new ImportConnectionError(`${xhr.status}: ${xhr.responseText}`)));
+        return settle(() => reject(new ImportConnectionError(`${xhr.status}: ${errorBody(xhr.responseText)}`)));
       }
       if (xhr.status < 200 || xhr.status >= 300) {
-        return settle(() => reject(new Error(`${xhr.status}: ${xhr.responseText || 'Request failed'}`)));
+        return settle(() => reject(new Error(`${xhr.status}: ${errorBody(xhr.responseText) || 'Request failed'}`)));
       }
       drain();
       // A trailing event without its closing blank line.
@@ -432,7 +454,7 @@ async function requestMultipart<T>(path: string, method: string, form: FormData)
   if (res.status === 401) throw unauthorized();
   if (!res.ok) {
     const text = await res.text().catch(() => res.statusText);
-    throw new Error(`${res.status}: ${text}`);
+    throw new Error(`${res.status}: ${errorBody(text)}`);
   }
   if (res.status === 204) return undefined as unknown as T;
   return res.json() as Promise<T>;
@@ -564,7 +586,7 @@ export async function login(
     // header, an IP allowlist, or a block page. Showing "invalid username
     // or password" here would be actively misleading, since the actual
     // credentials were never checked.
-    throw new Error(`${res.status}: ${text.slice(0, 300) || res.statusText}`);
+    throw new Error(`${res.status}: ${errorBody(text) || res.statusText}`);
   }
   const data = await res.json();
   return { token: data.access_token as string, serverUrl: resolvedBase };
@@ -668,7 +690,7 @@ export async function exchangeNativeOidcCode(
     headers: { ...headersToRecord(proxyHeaders), 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`${res.status}: ${await res.text().catch(() => res.statusText)}`);
+  if (!res.ok) throw new Error(`${res.status}: ${errorBody(await res.text().catch(() => res.statusText))}`);
   const data = await res.json();
   if (typeof data?.access_token !== 'string') throw new Error('The server did not return a token.');
   return data.access_token;
@@ -1109,10 +1131,11 @@ export const api = {
   // The endpoint takes a JSON array even for one recipe — omitting
   // recipeIngredients lets the server pull each recipe's full ingredient list itself.
   // `scale` multiplies every ingredient quantity (2 = double the recipe).
-  addRecipesToShoppingList: (listId: string, recipeIds: string[], scale = 1) =>
+  // Or one number per recipe id.
+  addRecipesToShoppingList: (listId: string, recipeIds: string[], scale: number | Record<string, number> = 1) =>
     request<ShoppingListWithItems>(`/api/households/shopping/lists/${listId}/recipe`, {
       method: 'POST',
-      body: JSON.stringify(recipeIds.map(recipeId => ({ recipeId, recipeIncrementQuantity: scale }))),
+      body: JSON.stringify(recipeIds.map(recipeId => ({ recipeId, recipeIncrementQuantity: typeof scale === 'number' ? scale : scale[recipeId] ?? 1 }))),
     }),
 
   // Removes (or decrements, if the recipe was added more than once) exactly

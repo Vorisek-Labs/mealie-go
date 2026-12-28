@@ -259,7 +259,9 @@
     "mealPlanWeeksAddedMsg_other": "已从您的膳食计划中添加 {{count}} 个食谱的食材。",
     "mealPlanWeeksEmptyMsg": "所选周内没有计划的食谱。",
     "editQuantity": "修改数量",
-    "genericQuantityError": "无法修改数量"
+    "genericQuantityError": "无法修改数量",
+    "category": "分类",
+    "categoryAuto": "自动"
   },
   "cookbooks": {
     "title": "食谱集",

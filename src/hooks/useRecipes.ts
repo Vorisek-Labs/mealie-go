@@ -63,6 +63,7 @@ export function useRecipes(cookbookSlug?: string) {
     replace: boolean,
     overrideFilters?: RecipeFilters,
     overrideSort?: RecipeSort,
+    reloadPages?: number,
   ) => {
     try {
       const f = overrideFilters ?? filtersRef.current;
@@ -82,7 +83,7 @@ export function useRecipes(cookbookSlug?: string) {
       const fullFetch = !!f.maxPrepMinutes || !!f.maxCookMinutes || isClientSideSort(s.key);
       const data = await api.getRecipes({
         page: fullFetch ? 1 : pageNum,
-        perPage: fullFetch ? -1 : 50,
+        perPage: fullFetch ? -1 : 50 * (reloadPages ?? 1),
         search: searchTerm || undefined,
         tags: f.tags,
         categories: f.categories,
@@ -102,10 +103,10 @@ export function useRecipes(cookbookSlug?: string) {
       // Safe to read `items.length` here: a time filter forces `fullFetch`, so
       // `items` is the complete matching set rather than one page of it.
       setTotal((f.maxPrepMinutes || f.maxCookMinutes) ? items.length : data.total);
-      setHasMore(fullFetch ? false : pageNum < data.total_pages);
-      setPage(pageNum);
+      setHasMore(fullFetch ? false : reloadPages ? items.length < data.total : pageNum < data.total_pages);
+      setPage(reloadPages ?? pageNum);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load recipes');
+      if (!reloadPages) setError(e instanceof Error ? e.message : 'Failed to load recipes');
     }
   }, [cookbookSlug]);
 
@@ -114,6 +115,14 @@ export function useRecipes(cookbookSlug?: string) {
     setError(null);
     await fetchPage(1, searchRef.current, true);
     setLoading(false);
+  }, [fetchPage]);
+
+  // Re-reads the pages already loaded, with no spinner, so coming back to the list
+  // picks up edits without losing the scroll position. A failure keeps what's shown.
+  const pageRef = useRef(1);
+  pageRef.current = page;
+  const reload = useCallback(async () => {
+    await fetchPage(1, searchRef.current, true, undefined, undefined, pageRef.current);
   }, [fetchPage]);
 
   const loadMore = useCallback(async () => {
@@ -186,7 +195,7 @@ export function useRecipes(cookbookSlug?: string) {
   return {
     recipes: sortedRecipes, loading, loadingMore, error,
     search, setSearch: handleSearch,
-    refresh, loadMore, hasMore, total,
+    refresh, reload, loadMore, hasMore, total,
     filters, applyFilters, activeFilterCount,
     sort, applySort, defaultSort,
   };

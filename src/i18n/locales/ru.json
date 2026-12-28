@@ -280,7 +280,9 @@
     "mealPlanWeeksAddedMsg_other": "Добавлены ингредиенты {{count}} рецепта из вашего плана питания.",
     "mealPlanWeeksEmptyMsg": "На выбранную неделю (недели) не было запланировано рецептов.",
     "editQuantity": "Изменить количество",
-    "genericQuantityError": "Не удалось изменить количество"
+    "genericQuantityError": "Не удалось изменить количество",
+    "category": "Категория",
+    "categoryAuto": "Автоматически"
   },
   "cookbooks": {
     "title": "Кулинарные книги",

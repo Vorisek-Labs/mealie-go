@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, Image, Linking, Modal, ScrollView, Share,
+  ActivityIndicator, Alert, Image, Linking, Modal, NativeScrollEvent, NativeSyntheticEvent, ScrollView, Share,
   StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RouteProp, useFocusEffect } from '@react-navigation/native';
 import * as Print from 'expo-print';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import i18n from '../i18n';
 import { useAuth } from '../context/AuthContext';
 import { useFavorites } from '../context/FavoritesContext';
@@ -163,6 +164,10 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
   const [creatingToken, setCreatingToken] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [viewerImage, setViewerImage] = useState<ViewableImage | null>(null);
+  const insets = useSafeAreaInsets();
+  const [underStatusBar, setUnderStatusBar] = useState(false);
+  const trackStatusBar = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
+    setUnderStatusBar(e.nativeEvent.contentOffset.y > 150);
 
   const [showListPicker, setShowListPicker] = useState(false);
   const [shoppingLists, setShoppingLists] = useState<ShoppingList[]>([]);
@@ -246,7 +251,7 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
       // was never a servings count.
       const base = data.recipeServings || data.recipeYieldQuantity || 1;
       setOriginalServings(base);
-      setServings(base);
+      setServings(route.params.servings ?? base);
       // The stars show and set the user's own rating, like Mealie's web app.
       // `data.rating` is everyone's average. Not worth failing the page over.
       const editsBefore = ratingEdits.current;
@@ -258,7 +263,7 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [slug, t]);
+  }, [slug, t, route.params.servings]);
 
   // Refetches every time this screen regains focus, not just on first mount --
   // RecipeEditScreen is pushed onto the same stack and pops back via
@@ -505,6 +510,9 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
   if (error || !recipe) {
     return (
       <View style={styles.centered}>
+        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+          <Text style={styles.backButtonText}>‹</Text>
+        </TouchableOpacity>
         <Text style={styles.errorText}>{error ?? t('recipeDetail.notFound')}</Text>
         <TouchableOpacity onPress={load}>
           <Text style={styles.retryText}>{t('common.retry')}</Text>
@@ -540,68 +548,80 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        {imgSrc ? (
-          // Tap to see the whole image — the hero is cropped (`cover`), so the
-          // full picture isn't visible anywhere else in the app.
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        onScroll={trackStatusBar}
+        // A fast fling can drop the last scroll event, so also read where it came to rest.
+        onScrollEndDrag={trackStatusBar}
+        onMomentumScrollEnd={trackStatusBar}
+        scrollEventThrottle={16}
+      >
+        {/* The buttons over the photo are placed against this, not the whole page. */}
+        <View>
+          {imgSrc ? (
+            // Tap to see the whole image — the hero is cropped (`cover`), so the
+            // full picture isn't visible anywhere else in the app.
+            <TouchableOpacity
+              activeOpacity={0.9}
+              onPress={() => setViewerImage({
+                uri: imgSrc.uri,
+                headers: { Authorization: `Bearer ${token}` },
+                fileName: `${recipe.slug}.webp`,
+              })}
+            >
+              <Image
+                source={imgSrc}
+                style={styles.heroImage}
+                resizeMode="cover"
+                onError={() => setImgError(true)}
+              />
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.heroPlaceholder}>
+              <Text style={styles.heroPlaceholderIcon}>🍽️</Text>
+            </View>
+          )}
+
+          {imageUploading && (
+            <View style={styles.heroUploadOverlay}>
+              <ActivityIndicator color="#fff" size="large" />
+            </View>
+          )}
+
+          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+            <Text style={styles.backButtonText}>‹</Text>
+          </TouchableOpacity>
+
           <TouchableOpacity
-            activeOpacity={0.9}
-            onPress={() => setViewerImage({
-              uri: imgSrc.uri,
-              headers: { Authorization: `Bearer ${token}` },
-              fileName: `${recipe.slug}.webp`,
-            })}
+            style={styles.cameraButton}
+            onPress={handlePickImage}
+            disabled={imageUploading}
           >
-            <Image
-              source={imgSrc}
-              style={styles.heroImage}
-              resizeMode="cover"
-              onError={() => setImgError(true)}
-            />
+            <Text style={styles.cameraButtonText}>📷</Text>
           </TouchableOpacity>
-        ) : (
-          <View style={styles.heroPlaceholder}>
-            <Text style={styles.heroPlaceholderIcon}>🍽️</Text>
+
+          <View style={styles.overlayActions}>
+            <TouchableOpacity style={styles.overlayBtn} onPress={() => toggleFavorite(recipe.id, slug)}>
+              <Text style={styles.overlayBtnText}>{favorite ? t('recipeDetail.favoriteSaved') : t('recipeDetail.favoriteAdd')}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.overlayBtn}
+              onPress={() => navigation.navigate('RecipeEdit', { slug, name: recipe.name })}
+            >
+              <Text style={styles.overlayBtnText}>{t('recipeDetail.edit')}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.overlayBtn} onPress={openShareModal}>
+              <Text style={styles.overlayBtnText}>{t('recipeDetail.share')}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.overlayBtn} onPress={handleExportPdf} disabled={exportingPdf}>
+              {exportingPdf
+                ? <ActivityIndicator color="#fff" size="small" />
+                : <Text style={styles.overlayBtnText}>{t('recipeDetail.pdf')}</Text>
+              }
+            </TouchableOpacity>
           </View>
-        )}
-
-        {imageUploading && (
-          <View style={styles.heroUploadOverlay}>
-            <ActivityIndicator color="#fff" size="large" />
-          </View>
-        )}
-
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <Text style={styles.backButtonText}>‹</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.cameraButton}
-          onPress={handlePickImage}
-          disabled={imageUploading}
-        >
-          <Text style={styles.cameraButtonText}>📷</Text>
-        </TouchableOpacity>
-
-        <View style={styles.overlayActions}>
-          <TouchableOpacity style={styles.overlayBtn} onPress={() => toggleFavorite(recipe.id, slug)}>
-            <Text style={styles.overlayBtnText}>{favorite ? t('recipeDetail.favoriteSaved') : t('recipeDetail.favoriteAdd')}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.overlayBtn}
-            onPress={() => navigation.navigate('RecipeEdit', { slug, name: recipe.name })}
-          >
-            <Text style={styles.overlayBtnText}>{t('recipeDetail.edit')}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.overlayBtn} onPress={openShareModal}>
-            <Text style={styles.overlayBtnText}>{t('recipeDetail.share')}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.overlayBtn} onPress={handleExportPdf} disabled={exportingPdf}>
-            {exportingPdf
-              ? <ActivityIndicator color="#fff" size="small" />
-              : <Text style={styles.overlayBtnText}>{t('recipeDetail.pdf')}</Text>
-            }
-          </TouchableOpacity>
         </View>
 
         <View style={styles.content}>
@@ -860,6 +880,9 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
         </View>
       </ScrollView>
 
+      {/* Keeps scrolled text from running behind the clock and battery. */}
+      {underStatusBar && <View style={[styles.statusBarCover, { height: insets.top }]} />}
+
       <Modal
         visible={showShareModal}
         animationType="slide"
@@ -951,7 +974,7 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
         </View>
       </Modal>
 
-      {showPlanPicker && <AddToPlanModal recipeId={recipe.id} onClose={() => setShowPlanPicker(false)} />}
+      {showPlanPicker && <AddToPlanModal recipe={recipe} servings={servings} onClose={() => setShowPlanPicker(false)} />}
 
       <CookModeModal
         visible={showCookMode}
@@ -1028,6 +1051,7 @@ const useStyles = makeStyles((colors) => StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   heroPlaceholderIcon: { fontSize: 64 },
+  statusBarCover: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.background },
   heroUploadOverlay: {
     position: 'absolute', top: 0, left: 0, right: 0, height: 260,
     backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center',

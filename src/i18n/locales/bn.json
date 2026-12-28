@@ -266,7 +266,9 @@
     "mealPlanWeeksAddedMsg_other": "আপনার খাদ্য পরিকল্পনা থেকে {{count}}টি রেসিপির উপকরণ যোগ করা হয়েছে।",
     "mealPlanWeeksEmptyMsg": "নির্বাচিত সপ্তাহ(গুলি)-এর জন্য কোনো রেসিপি পরিকল্পিত ছিল না।",
     "editQuantity": "পরিমাণ বদলান",
-    "genericQuantityError": "পরিমাণ বদলানো যায়নি"
+    "genericQuantityError": "পরিমাণ বদলানো যায়নি",
+    "category": "বিভাগ",
+    "categoryAuto": "স্বয়ংক্রিয়"
   },
   "cookbooks": {
     "title": "কুকবুক",

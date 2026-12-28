@@ -1,8 +1,27 @@
 import type { ShoppingListItem } from '../types';
+import { scaleFreeformIngredientText } from './unitConversion';
 
 /** The text to show for an item: Mealie's own `display`, else the typed note, else the food name; empty text counts as missing. */
 export function itemLabel(item: ShoppingListItem): string | undefined {
   return item.display?.trim() || item.note?.trim() || item.food?.name || undefined;
+}
+
+/**
+ * How many times over a text-only recipe line is wanted. Mealie scales only parsed quantities, so
+ * "2 tbsp butter" added at double stays as typed; its recipe references still say by how much.
+ * 1 for anything else.
+ */
+export function textScale(item: ShoppingListItem): number {
+  if (item.food || item.quantity) return 1;
+  const total = (item.recipeReferences ?? []).reduce((sum, r) => sum + (r.recipeScale ?? 0), 0);
+  return total > 0 ? total : 1;
+}
+
+/** `itemLabel`, with a text-only recipe line's amount multiplied. Nothing is written to the server. */
+export function shownLabel(item: ShoppingListItem): string | undefined {
+  const label = itemLabel(item);
+  const scale = textScale(item);
+  return label && scale !== 1 ? scaleFreeformIngredientText(label, scale, false) : label;
 }
 
 /**

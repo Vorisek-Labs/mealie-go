@@ -34,7 +34,7 @@ export default function RecipesScreen({ navigation }: Props) {
   const { t } = useTranslation();
   const {
     recipes, loading, loadingMore, error, search, setSearch,
-    refresh, loadMore, hasMore, total, filters, applyFilters, activeFilterCount,
+    refresh, reload, loadMore, hasMore, total, filters, applyFilters, activeFilterCount,
     sort, applySort, defaultSort,
   } = useRecipes();
 
@@ -50,7 +50,7 @@ export default function RecipesScreen({ navigation }: Props) {
   const [favoriteRecipesFull, setFavoriteRecipesFull] = useState<RecipeSummary[]>([]);
   const [loadingFavorites, setLoadingFavorites] = useState(false);
 
-  useFocusEffect(React.useCallback(() => { refresh(); }, [refresh]));
+  useFocusEffect(React.useCallback(() => { reload(); }, [reload]));
 
   useEffect(() => {
     if (!favoritesOnly) return;

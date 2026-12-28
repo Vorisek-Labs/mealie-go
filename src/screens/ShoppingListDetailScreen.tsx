@@ -1,10 +1,10 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, StyleSheet, Text,
   TextInput, TouchableOpacity, View, ScrollView,
 } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { RouteProp } from '@react-navigation/native';
+import { RouteProp, useFocusEffect } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShoppingListDetail } from '../hooks/useShoppingLists';
@@ -12,7 +12,8 @@ import { api } from '../lib/mealieApi';
 import { localIsoDate } from '../lib/localDate';
 import { findPossibleMatchIds } from '../lib/shoppingMatch';
 import { groupByLabel } from '../lib/shoppingGroups';
-import { itemLabel, roundQty } from '../lib/shoppingItems';
+import { roundQty, shownLabel } from '../lib/shoppingItems';
+import { buildFoodIndex, withCategories } from '../lib/categorize';
 import QuantityModal from '../components/QuantityModal';
 import EmptyState from '../components/EmptyState';
 import { radius, spacing, typography, makeStyles, useTheme } from '../theme';
@@ -46,10 +47,12 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
   const { listId, listName } = route.params;
   const {
-    list, labels, loading, error, refresh,
-    addItem, toggleItem, setQuantity, deleteItem,
+    list, labels, loading, error, refresh, reload,
+    addItem, toggleItem, editItem, deleteItem,
     addFromMealPlanWeeks, addRecipes, removeRecipe, mergeDuplicates, duplicateCount,
   } = useShoppingListDetail(listId);
+
+  useFocusEffect(useCallback(() => { reload(); }, [reload]));
 
   const [newItem, setNewItem] = useState('');
   const [newQty, setNewQty] = useState('');
@@ -86,10 +89,16 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
     }
   };
 
-  const saveQuantity = async (quantity: number) => {
+  // Food categories, to group plain-text lines. Not worth an error if it fails.
+  const [foodIndex, setFoodIndex] = useState(() => new Map<string, string>());
+  useEffect(() => {
+    api.getFoods().then(data => setFoodIndex(buildFoodIndex(data.items))).catch(() => {});
+  }, []);
+
+  const saveItem = async (quantity: number, labelId?: string | null) => {
     if (!editingItem) return;
     try {
-      await setQuantity(editingItem, quantity);
+      await editItem(editingItem, quantity, labelId);
       setEditingItem(null);
     } catch (e) {
       Alert.alert(t('common.error'), e instanceof Error ? e.message : t('shopping.genericQuantityError'));
@@ -99,7 +108,7 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
   const handleDelete = (item: ShoppingListItem) => {
     Alert.alert(
       t('shopping.removeItemTitle'),
-      t('shopping.removeItemMsg', { name: itemLabel(item) }),
+      t('shopping.removeItemMsg', { name: shownLabel(item) }),
       [
         { text: t('common.cancel'), style: 'cancel' },
         { text: t('shopping.remove'), style: 'destructive', onPress: () => deleteItem(item.id) },
@@ -245,7 +254,8 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
             setRemovingRecipeId(ref.recipeId);
             try {
               if (activeRecipeFilter === ref.recipeId) setActiveRecipeFilter(null);
-              await removeRecipe(ref.recipeId, Number.isInteger(ref.recipeQuantity) ? 1 : ref.recipeQuantity);
+              // All of it: taking off one serving at a time would leave the chip and its lines.
+              await removeRecipe(ref.recipeId, ref.recipeQuantity);
             } catch (e) {
               Alert.alert(t('common.error'), e instanceof Error ? e.message : t('shopping.genericRemoveRecipeError'));
             } finally {
@@ -272,7 +282,10 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
   const possibleMatchIds = useMemo(() => findPossibleMatchIds(unchecked), [unchecked]);
 
   // Group unchecked by label
-  const groups = groupByLabel(unchecked, labels);
+  // Grouping works on copies; taps and edits use the item as the server has it.
+  const byId = new Map(unchecked.map(i => [i.id, i]));
+  const groups = groupByLabel(withCategories(unchecked, foodIndex), labels)
+    .map(g => ({ ...g, items: g.items.map(i => byId.get(i.id)!) }));
   const hasLabels = labels.length > 0;
 
   const explainPossibleMatch = () => Alert.alert(
@@ -281,7 +294,7 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
   );
 
   const renderItem = (item: ShoppingListItem) => {
-    const label = itemLabel(item) ?? t('shopping.itemFallback');
+    const label = shownLabel(item) ?? t('shopping.itemFallback');
     const flagged = possibleMatchIds.has(item.id);
     return (
       <TouchableOpacity
@@ -424,7 +437,7 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
         </ScrollView>
       )}
 
-      <View style={[styles.addBar, { paddingBottom: spacing.sm + insets.bottom }]}>
+      <View style={styles.addBar}>
         <TextInput
           style={styles.addQtyInput}
           placeholder={t('shopping.qtyPlaceholder')}
@@ -457,9 +470,11 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
 
       {editingItem && (
         <QuantityModal
-          name={itemLabel(editingItem) ?? t('shopping.itemFallback')}
+          name={shownLabel(editingItem) ?? t('shopping.itemFallback')}
           initial={editingItem.quantity ?? 0}
-          onSave={saveQuantity}
+          onSave={saveItem}
+          labels={labels}
+          initialLabelId={editingItem.labelId ?? null}
           onClose={() => setEditingItem(null)}
         />
       )}
@@ -522,7 +537,7 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
           )}
 
           <TouchableOpacity
-            style={[addRecipesStyles.confirmBtn, (selectedRecipeIds.size === 0 || addingRecipes) && { opacity: 0.5 }]}
+            style={[addRecipesStyles.confirmBtn, { marginBottom: spacing.md + insets.bottom }, (selectedRecipeIds.size === 0 || addingRecipes) && { opacity: 0.5 }]}
             onPress={handleAddSelectedRecipes}
             disabled={selectedRecipeIds.size === 0 || addingRecipes}
           >
@@ -577,7 +592,7 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
           />
 
           <TouchableOpacity
-            style={[addRecipesStyles.confirmBtn, (selectedWeeks.size === 0 || addingWeeks) && { opacity: 0.5 }]}
+            style={[addRecipesStyles.confirmBtn, { marginBottom: spacing.md + insets.bottom }, (selectedWeeks.size === 0 || addingWeeks) && { opacity: 0.5 }]}
             onPress={handleAddSelectedWeeks}
             disabled={selectedWeeks.size === 0 || addingWeeks}
           >

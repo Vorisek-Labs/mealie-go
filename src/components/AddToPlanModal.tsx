@@ -4,13 +4,17 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../lib/mealieApi';
 import { localIsoDate } from '../lib/localDate';
 import { radius, spacing, typography, makeStyles, useTheme } from '../theme';
-import type { MealPlanEntryType } from '../types';
+import { baseServings, setPlannedServings } from '../lib/planServings';
+import type { MealPlanEntryType, RecipeSummary } from '../types';
 
 const MEAL_TYPES: MealPlanEntryType[] = ['breakfast', 'lunch', 'dinner', 'side'];
 const DAYS_AHEAD = 14;
 
 /** Puts one recipe on the meal plan from the recipe screen. Mount it only while open. */
-export default function AddToPlanModal({ recipeId, onClose }: { recipeId: string; onClose: () => void }) {
+export default function AddToPlanModal({ recipe, servings: shown, onClose }: {
+  recipe: RecipeSummary; servings: number; onClose: () => void;
+}) {
+  const [servings, setServings] = useState(shown);
   const styles = useStyles();
   const { colors } = useTheme();
   const { t, i18n } = useTranslation();
@@ -26,7 +30,8 @@ export default function AddToPlanModal({ recipeId, onClose }: { recipeId: string
   const add = async () => {
     setSaving(true);
     try {
-      await api.createMealPlan({ date, entryType: type, recipeId });
+      const entry = await api.createMealPlan({ date, entryType: type, recipeId: recipe.id });
+      if (servings !== baseServings(recipe)) await setPlannedServings(entry, servings).catch(() => {});
       onClose();
       Alert.alert(t('recipeDetail.addedTitle'), t('recipeDetail.addedToPlanMsg'));
     } catch (e) {
@@ -62,6 +67,12 @@ export default function AddToPlanModal({ recipeId, onClose }: { recipeId: string
           <View style={styles.typeRow}>
             {MEAL_TYPES.map(m => chip(m, t(`mealPlan.mealTypes.${m}`), m === type, () => setType(m)))}
           </View>
+          <View style={styles.servingsRow}>
+            <Text style={styles.chipText}>{t('recipeDetail.servingsLabel')}</Text>
+            {chip('less', '−', false, () => setServings(n => Math.max(1, n - 1)))}
+            <Text style={styles.servings}>{servings}</Text>
+            {chip('more', '+', false, () => setServings(n => n + 1))}
+          </View>
           <View style={styles.buttons}>
             <TouchableOpacity style={styles.cancel} onPress={onClose}>
               <Text style={styles.cancelText}>{t('common.cancel')}</Text>
@@ -89,6 +100,8 @@ const useStyles = makeStyles((colors) => StyleSheet.create({
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { color: colors.textSecondary, fontSize: typography.size.sm },
   chipTextActive: { color: colors.textInverse },
+  servingsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  servings: { color: colors.textPrimary, fontSize: typography.size.lg, minWidth: 28, textAlign: 'center' },
   buttons: { flexDirection: 'row', gap: spacing.sm },
   cancel: { flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, paddingVertical: spacing.md, alignItems: 'center' },
   cancelText: { color: colors.textSecondary, fontSize: typography.size.md },

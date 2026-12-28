@@ -116,49 +116,52 @@ function matchUnitAtStart(text: string): { length: number; def: UnitDef } | null
   return null;
 }
 
+// A leading amount: "1 1/2", "1½", "½", "1/2", "4" or "1.5" ("1,5" in many languages).
+const FRACTIONS: Record<string, number> = { '¼': 0.25, '½': 0.5, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 0.125, '⅜': 0.375, '⅝': 0.625, '⅞': 0.875 };
+const AMOUNT = /^(?:(\d+)\s+(\d+)\/(\d+)\b|(\d+)\/(\d+)\b|(\d*)\s?([¼½¾⅓⅔⅛⅜⅝⅞])|(\d+(?:[.,]\d+)?))/;
+
+function leadingAmount(text: string): { value: number; rest: string } | null {
+  const m = AMOUNT.exec(text);
+  if (!m) return null;
+  const value = m[1] ? Number(m[1]) + Number(m[2]) / Number(m[3])
+    : m[4] ? Number(m[4]) / Number(m[5])
+    : m[7] ? Number(m[6] || 0) + FRACTIONS[m[7]]
+    : Number(m[8].replace(',', '.'));
+  return Number.isFinite(value) ? { value, rest: text.slice(m[0].length) } : null;
+}
+
 // Best-effort scaling (and, when requested, metric conversion) for
 // ingredients with no structured quantity/unit to work with — common on
 // imported recipes where the amount ended up embedded in freeform text
 // instead of being parsed out into separate fields. Scales a leading number
-// in the text itself ("4 lobster tails" -> "8 lobster tails"), and when
-// `convertUnits` is true and a recognized unit word immediately follows that
-// number ("2 tsp salt"), converts both together ("2 tsp salt" -> "10 ml
-// salt"). Recognizes a mixed number ("1 1/2"), a simple fraction ("1/2"), or
-// a plain integer/decimal at the very start of the string; anything else (no
-// leading number, or a range like "4-6") is left as-is.
+// in the text itself ("4 lobster tails" -> "8 lobster tails", "4-6 eggs" ->
+// "8-12 eggs"), and when `convertUnits` is true and a recognized unit word
+// follows ("2 tsp salt" -> "10 ml salt"), converts it too. Text with no
+// leading number is left as-is.
 export function scaleFreeformIngredientText(text: string, scale: number, convertUnits: boolean): string {
   if (!text) return text;
 
-  let match = /^(\d+)\s+(\d+)\/(\d+)\b/.exec(text);
-  let value: number;
-  let rest: string;
-  if (match) {
-    value = parseInt(match[1], 10) + parseInt(match[2], 10) / parseInt(match[3], 10);
-    rest = text.slice(match[0].length);
-  } else if ((match = /^(\d+)\/(\d+)\b/.exec(text))) {
-    value = parseInt(match[1], 10) / parseInt(match[2], 10);
-    rest = text.slice(match[0].length);
-  } else if ((match = /^(\d+(?:\.\d+)?)\b/.exec(text))) {
-    value = parseFloat(match[1]);
-    rest = text.slice(match[0].length);
-  } else {
-    return text;
-  }
+  const first = leadingAmount(text);
+  // "2-inch piece of ginger" is a size, not an amount.
+  if (!first || /^(?:-\p{L}|\s*(?:"|inch|cm\b))/iu.test(first.rest)) return text;
 
-  const scaledValue = value * scale;
+  const range = /^(\s*(?:-|–|to)\s*)(?=[\d¼½¾⅓⅔⅛⅜⅝⅞])/.exec(first.rest);
+  const second = range ? leadingAmount(first.rest.slice(range[0].length)) : null;
+  const rest = second ? second.rest : first.rest;
+  const values = second ? [first.value, second.value] : [first.value];
+  const join = (numbers: number[]) => numbers.map(formatNumber).join(range ? range[1] : '');
 
   if (convertUnits) {
     const unitHit = matchUnitAtStart(rest);
     if (unitHit) {
-      const base = scaledValue * unitHit.def.toBase;
-      const converted = unitHit.def.dimension === 'volume'
-        ? (base >= 1000 ? { quantity: roundNice(base / 1000), unitLabel: 'l' } : { quantity: roundNice(base), unitLabel: 'ml' })
-        : (base >= 1000 ? { quantity: roundNice(base / 1000), unitLabel: 'kg' } : { quantity: roundNice(base), unitLabel: 'g' });
-      return `${formatNumber(converted.quantity)} ${converted.unitLabel}${rest.slice(unitHit.length)}`;
+      const bases = values.map(v => v * scale * unitHit.def.toBase);
+      const big = Math.max(...bases) >= 1000;
+      const unitLabel = unitHit.def.dimension === 'volume' ? (big ? 'l' : 'ml') : (big ? 'kg' : 'g');
+      return `${join(bases.map(b => roundNice(big ? b / 1000 : b)))} ${unitLabel}${rest.slice(unitHit.length)}`;
     }
   }
 
-  return formatNumber(scaledValue) + rest;
+  return join(values.map(v => v * scale)) + rest;
 }
 
 // Strips a leading quantity (mixed number, fraction, or integer/decimal)

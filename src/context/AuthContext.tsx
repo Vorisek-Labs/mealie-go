@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { Alert, AppState } from 'react-native';
 import {
   api, getServerUrl, getToken, saveServerUrl, saveToken, clearCredentials, setUnauthorizedListener,
+  saveProfile, getSavedProfile,
 } from '../lib/mealieApi';
 import i18n from '../i18n';
 import { clearRecipeFilterOptionsCache } from '../hooks/useRecipeFilterOptions';
@@ -99,13 +100,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Only a rejected token ends the session. Before this, ANY failure --
       // phone offline, away from a LAN-only server, a proxy hiccup -- wiped
       // the saved token at launch and forced a full re-login.
-      if (e instanceof Error && e.message === 'UNAUTHORIZED') await clearCredentials();
+      if (e instanceof Error && e.message === 'UNAUTHORIZED') {
+        await clearCredentials();
+      } else {
+        // Offline or server down: stay signed in. Each screen reports its own error.
+        const saved = await getSavedProfile();
+        if (saved) {
+          setUser(saved);
+          signedInRef.current = true;
+        }
+      }
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => { checkSession(); }, [checkSession]);
+
+  useEffect(() => { if (user) saveProfile(user).catch(() => {}); }, [user]);
 
   const lastRefreshRef = useRef(Date.now());
   const silentRefresh = useCallback(async () => {

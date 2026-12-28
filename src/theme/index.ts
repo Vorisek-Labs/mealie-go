@@ -1,5 +1,5 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import { useColorScheme } from 'react-native';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { Appearance, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export type Scheme = 'light' | 'dark';
@@ -151,6 +151,11 @@ export function ThemeProvider({ children, initialPreference = 'system', initialA
   const scheme: Scheme = preference === 'system' ? (system === 'light' ? 'light' : 'dark') : preference;
   const colors = useMemo(() => buildColors(scheme, accent), [scheme, accent]);
 
+  // Tell Android too: it colours the navigation bar from its own theme, not ours.
+  useEffect(() => {
+    Appearance.setColorScheme(preference === 'system' ? 'unspecified' : preference);
+  }, [preference]);
+
   const setPreference = useCallback(async (p: ThemePreference) => {
     setPreferenceState(p);
     try { await AsyncStorage.setItem(THEME_KEY, p); } catch { /* the choice still applies this session */ }
@@ -213,9 +218,10 @@ export const typography = {
 };
 
 export const radius = {
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 24,
+  // Rounder than before, after Material 3 Expressive.
+  sm: 12,
+  md: 16,
+  lg: 24,
+  xl: 32,
   full: 999,
 };

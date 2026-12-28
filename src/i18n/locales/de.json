@@ -266,7 +266,9 @@
     "mealPlanWeeksAddedMsg_other": "Zutaten für {{count}} Rezepte aus deinem Essensplan wurden hinzugefügt.",
     "mealPlanWeeksEmptyMsg": "Für die ausgewählte(n) Woche(n) waren keine Rezepte geplant.",
     "editQuantity": "Menge ändern",
-    "genericQuantityError": "Menge konnte nicht geändert werden"
+    "genericQuantityError": "Menge konnte nicht geändert werden",
+    "category": "Kategorie",
+    "categoryAuto": "Automatisch"
   },
   "cookbooks": {
     "title": "Kochbücher",
