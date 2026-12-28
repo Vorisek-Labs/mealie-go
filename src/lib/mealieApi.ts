@@ -16,6 +16,7 @@ const SERVER_URL_KEY = 'mealie_go.server_url';
 const TOKEN_KEY = 'mealie_go.auth_token';
 const SAVED_ACCOUNTS_KEY = 'mealie_go.saved_accounts';
 const PROXY_HEADERS_KEY = 'mealie_go.proxy_headers';
+const PROFILE_KEY = 'mealie_go.profile';
 const SAVED_PROXY_HEADERS_KEY = 'mealie_go.saved_proxy_headers';
 
 export interface SavedAccount {
@@ -191,7 +192,22 @@ export async function saveToken(token: string): Promise<void> {
   await SecureStore.setItemAsync(TOKEN_KEY, token);
 }
 
+// The signed-in user as last seen, so a launch while the server is unreachable
+// still opens the app instead of the sign-in form.
+export async function saveProfile(profile: UserProfile): Promise<void> {
+  await AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+}
+
+export async function getSavedProfile(): Promise<UserProfile | null> {
+  try {
+    return JSON.parse((await AsyncStorage.getItem(PROFILE_KEY)) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
 export async function clearCredentials(): Promise<void> {
+  await AsyncStorage.removeItem(PROFILE_KEY);
   await AsyncStorage.removeItem(SERVER_URL_KEY);
   await SecureStore.deleteItemAsync(TOKEN_KEY);
   // Session-only — the per-server "remembered" copy (if any) intentionally
