@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { radius, spacing, typography, makeStyles, useTheme } from '../theme';
+import { roundQty } from '../lib/shoppingItems';
 
 interface Props {
   name: string;
@@ -15,7 +16,7 @@ export default function QuantityModal({ name, initial, onSave, onClose }: Props)
   const styles = useStyles();
   const { colors } = useTheme();
   const { t } = useTranslation();
-  const [text, setText] = useState(initial ? String(initial) : '');
+  const [text, setText] = useState(initial ? String(roundQty(initial)) : '');
   const [saving, setSaving] = useState(false);
   // Many locales type decimals with a comma.
   const value = Number(text.trim().replace(',', '.'));

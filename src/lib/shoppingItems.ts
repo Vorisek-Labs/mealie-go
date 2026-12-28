@@ -57,3 +57,6 @@ export function applyItemChanges(list: ShoppingListItem[], changes: ShoppingItem
   }
   return next;
 }
+
+/** A quantity for display: scaling a recipe leaves float noise such as 0.49950000000000006. */
+export const roundQty = (quantity: number): number => Math.round(quantity * 100) / 100;

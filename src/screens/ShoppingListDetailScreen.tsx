@@ -12,7 +12,7 @@ import { api } from '../lib/mealieApi';
 import { localIsoDate } from '../lib/localDate';
 import { findPossibleMatchIds } from '../lib/shoppingMatch';
 import { groupByLabel } from '../lib/shoppingGroups';
-import { itemLabel } from '../lib/shoppingItems';
+import { itemLabel, roundQty } from '../lib/shoppingItems';
 import QuantityModal from '../components/QuantityModal';
 import EmptyState from '../components/EmptyState';
 import { radius, spacing, typography, makeStyles, useTheme } from '../theme';
@@ -305,7 +305,7 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
           accessibilityRole="button"
           accessibilityLabel={t('shopping.editQuantity')}
         >
-          <Text style={styles.itemQty}>{item.quantity ? `×${item.quantity} ✎` : '✎'}</Text>
+          <Text style={styles.itemQty}>{item.quantity ? `×${roundQty(item.quantity)} ✎` : '✎'}</Text>
         </TouchableOpacity>
       </TouchableOpacity>
     );
@@ -351,7 +351,7 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
                 <View key={ref.id} style={[styles.recipeChip, active && styles.recipeChipActive]}>
                   <TouchableOpacity onPress={() => toggleRecipeFilter(ref.recipeId)}>
                     <Text style={[styles.recipeChipText, active && styles.recipeChipTextActive]} numberOfLines={1}>
-                      {ref.recipe.name}{ref.recipeQuantity !== 1 ? ` ×${ref.recipeQuantity}` : ''}
+                      {ref.recipe.name}{ref.recipeQuantity !== 1 ? ` ×${roundQty(ref.recipeQuantity)}` : ''}
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
