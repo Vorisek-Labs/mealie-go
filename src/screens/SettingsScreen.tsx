@@ -14,11 +14,12 @@ import {
   getAttachmentsPreference, getStepPhotosPreference, setAttachmentsPreference, setStepPhotosPreference,
 } from '../lib/collapsePrefs';
 import type { ShowHidePreference } from '../lib/collapsePrefs';
+import { openStoreListing } from '../lib/reviewPrompt';
 import RecipeSortModal from '../components/RecipeSortModal';
 import { navigateToGuide } from '../navigation/navigateToGuide';
 import { SUPPORTED_LANGUAGES, setLanguage } from '../i18n';
 import type { LanguageCode } from '../i18n';
-import { radius, spacing, typography, makeStyles, useTheme } from '../theme';
+import { radius, spacing, typography, makeStyles, useTheme, ACCENTS } from '../theme';
 import type { ThemePreference } from '../theme';
 
 const THEME_CHOICES: { value: ThemePreference; labelKey: string }[] = [
@@ -36,7 +37,7 @@ export default function SettingsScreen() {
   const styles = useStyles();
   const { t, i18n } = useTranslation();
   const { user, serverUrl, logout } = useAuth();
-  const { preference, setPreference } = useTheme();
+  const { preference, setPreference, scheme, accent, setAccent } = useTheme();
   const navigation = useNavigation();
   const [unitSystem, setUnitSystem] = useState<UnitSystemPreference>('original');
   const [stepPhotos, setStepPhotos] = useState<ShowHidePreference>('show');
@@ -130,6 +131,22 @@ export default function SettingsScreen() {
             </View>
           </View>
           <View style={styles.prefRow}>
+            <Text style={styles.prefLabel}>{t('settings.accentColor')}</Text>
+            <View style={styles.swatches}>
+              {Object.keys(ACCENTS).map(name => (
+                <TouchableOpacity
+                  key={name}
+                  style={[styles.swatch, { backgroundColor: ACCENTS[name][scheme].primary }, accent === name && styles.swatchActive]}
+                  onPress={() => setAccent(name)}
+                  hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t(`settings.accent.${name}`)}
+                  accessibilityState={{ selected: accent === name }}
+                />
+              ))}
+            </View>
+          </View>
+          <View style={styles.prefRow}>
             <Text style={styles.prefLabel}>{t('settings.ingredientUnits')}</Text>
             <View style={styles.segmented}>
               <TouchableOpacity
@@ -195,6 +212,10 @@ export default function SettingsScreen() {
         <Text style={styles.sectionLabel}>{t('settings.app')}</Text>
         <View style={styles.card}>
           <Row label={t('settings.version')} value={Constants.expoConfig?.version ?? '1.0.0'} />
+          <TouchableOpacity style={styles.guideRow} onPress={openStoreListing} accessibilityRole="button">
+            <Text style={styles.guideText}>{t('settings.rateApp')}</Text>
+            <Text style={styles.chevron}>›</Text>
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -291,6 +312,9 @@ const useStyles = makeStyles((colors) => StyleSheet.create({
   segmentActive: { backgroundColor: colors.primary },
   segmentText: { fontSize: typography.size.xs, fontWeight: typography.weight.medium, color: colors.textSecondary },
   segmentTextActive: { color: colors.textInverse },
+  swatches: { flexDirection: 'row', gap: spacing.sm },
+  swatch: { width: 28, height: 28, borderRadius: radius.full, borderWidth: 3, borderColor: 'transparent' },
+  swatchActive: { borderColor: colors.textPrimary },
   languageValue: { fontSize: typography.size.md, color: colors.textSecondary },
   sortValue: { flexShrink: 1, marginLeft: spacing.md },
   languageList: { paddingBottom: spacing.sm },

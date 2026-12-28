@@ -528,7 +528,16 @@
     "signOut": "Cerrar sesión",
     "signOutTitle": "Cerrar sesión",
     "signOutConfirm": "¿Desconectar de este servidor Mealie?",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "accentColor": "Color de acento",
+    "rateApp": "Valorar Mealie Go",
+    "accent": {
+      "orange": "Naranja",
+      "green": "Verde",
+      "blue": "Azul",
+      "purple": "Morado",
+      "red": "Rojo"
+    }
   },
   "welcome": {
     "title": "Bienvenido a Mealie Go",

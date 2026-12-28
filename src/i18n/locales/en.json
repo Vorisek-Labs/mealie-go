@@ -528,7 +528,16 @@
     "signOut": "Sign Out",
     "signOutTitle": "Sign out",
     "signOutConfirm": "Disconnect from this Mealie server?",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "accentColor": "Accent color",
+    "rateApp": "Rate Mealie Go",
+    "accent": {
+      "orange": "Orange",
+      "green": "Green",
+      "blue": "Blue",
+      "purple": "Purple",
+      "red": "Red"
+    }
   },
   "welcome": {
     "title": "Welcome to Mealie Go",

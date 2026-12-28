@@ -528,7 +528,16 @@
     "signOut": "साइन आउट करें",
     "signOutTitle": "साइन आउट करें",
     "signOutConfirm": "इस Mealie सर्वर से डिस्कनेक्ट करें?",
-    "cancel": "रद्द करें"
+    "cancel": "रद्द करें",
+    "accentColor": "एक्सेंट रंग",
+    "rateApp": "Mealie Go को रेटिंग दें",
+    "accent": {
+      "orange": "नारंगी",
+      "green": "हरा",
+      "blue": "नीला",
+      "purple": "बैंगनी",
+      "red": "लाल"
+    }
   },
   "welcome": {
     "title": "Mealie Go में आपका स्वागत है",

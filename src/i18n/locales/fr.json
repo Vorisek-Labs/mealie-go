@@ -528,7 +528,16 @@
     "signOut": "Se déconnecter",
     "signOutTitle": "Se déconnecter",
     "signOutConfirm": "Se déconnecter de ce serveur Mealie ?",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "accentColor": "Couleur d’accent",
+    "rateApp": "Noter Mealie Go",
+    "accent": {
+      "orange": "Orange",
+      "green": "Vert",
+      "blue": "Bleu",
+      "purple": "Violet",
+      "red": "Rouge"
+    }
   },
   "welcome": {
     "title": "Bienvenue sur Mealie Go",

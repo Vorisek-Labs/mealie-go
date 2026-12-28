@@ -27,6 +27,7 @@
     "expo-secure-store": "~57.0.1",
     "expo-sharing": "~57.0.7",
     "expo-splash-screen": "~57.0.5",
+    "expo-store-review": "~57.0.3",
     "expo-system-ui": "~57.0.1",
     "expo-web-browser": "~57.0.3",
     "i18next": "^26.3.6",

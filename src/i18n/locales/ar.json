@@ -520,7 +520,16 @@
     "signOut": "تسجيل الخروج",
     "signOutTitle": "تسجيل الخروج",
     "signOutConfirm": "هل تريد قطع الاتصال بخادم Mealie هذا؟",
-    "cancel": "إلغاء"
+    "cancel": "إلغاء",
+    "accentColor": "لون التمييز",
+    "rateApp": "قيّم Mealie Go",
+    "accent": {
+      "orange": "برتقالي",
+      "green": "أخضر",
+      "blue": "أزرق",
+      "purple": "بنفسجي",
+      "red": "أحمر"
+    }
   },
   "welcome": {
     "title": "مرحبًا بك في Mealie Go",

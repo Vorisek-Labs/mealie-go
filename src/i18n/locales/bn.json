@@ -528,7 +528,16 @@
     "signOut": "সাইন আউট",
     "signOutTitle": "সাইন আউট",
     "signOutConfirm": "এই Mealie সার্ভার থেকে সংযোগ বিচ্ছিন্ন করবেন?",
-    "cancel": "বাতিল"
+    "cancel": "বাতিল",
+    "accentColor": "অ্যাকসেন্ট রঙ",
+    "rateApp": "Mealie Go রেটিং দিন",
+    "accent": {
+      "orange": "কমলা",
+      "green": "সবুজ",
+      "blue": "নীল",
+      "purple": "বেগুনি",
+      "red": "লাল"
+    }
   },
   "welcome": {
     "title": "Mealie Go-তে স্বাগতম",

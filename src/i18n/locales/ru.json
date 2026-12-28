@@ -544,7 +544,16 @@
     "signOut": "Выйти",
     "signOutTitle": "Выйти",
     "signOutConfirm": "Отключиться от этого сервера Mealie?",
-    "cancel": "Отмена"
+    "cancel": "Отмена",
+    "accentColor": "Цвет акцента",
+    "rateApp": "Оценить Mealie Go",
+    "accent": {
+      "orange": "Оранжевый",
+      "green": "Зелёный",
+      "blue": "Синий",
+      "purple": "Фиолетовый",
+      "red": "Красный"
+    }
   },
   "welcome": {
     "title": "Добро пожаловать в Mealie Go",

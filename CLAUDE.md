@@ -2480,3 +2480,9 @@ All source files scaffolded and ready for `npm install + prebuild`:
 ---
 
 *Last updated: 2026-07-09*
+
+### v1.11.0: accent color and rating prompt (from Play reviews)
+- `ACCENTS` in `src/theme` now has five choices, picked in Settings, saved as `mealie_go.accent`. Orange stays the default.
+- `src/lib/reviewPrompt.ts`: Play's in-app rating dialog is requested once, after the third time a recipe is cooked
+  through in Cook Mode or added to a shopping list. Settings has a "Rate Mealie Go" row. `expo-store-review` is native,
+  so run `npx expo prebuild --platform android` before the first build with it.

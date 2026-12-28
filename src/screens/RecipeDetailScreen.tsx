@@ -16,6 +16,7 @@ import ImageViewerModal from '../components/ImageViewerModal';
 import { promptSaveOrShare } from '../lib/saveFile';
 import type { ViewableImage } from '../components/ImageViewerModal';
 import CookModeModal from '../components/CookModeModal';
+import { maybeRequestReview } from '../lib/reviewPrompt';
 import StepContent from '../components/StepContent';
 import CollapseToggle from '../components/CollapseToggle';
 import { stepTextOnly } from '../lib/stepContent';
@@ -450,6 +451,7 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
       await api.addRecipesToShoppingList(list.id, [recipe.id]);
       setShowListPicker(false);
       Alert.alert(t('recipeDetail.addedTitle'), t('recipeDetail.addedToListMsg', { name: list.name }));
+      maybeRequestReview();
     } catch (e) {
       Alert.alert(t('common.error'), e instanceof Error ? e.message : t('recipeDetail.genericAddToListError'));
     } finally {

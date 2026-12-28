@@ -520,7 +520,16 @@
     "signOut": "退出登录",
     "signOutTitle": "退出登录",
     "signOutConfirm": "断开与此 Mealie 服务器的连接？",
-    "cancel": "取消"
+    "cancel": "取消",
+    "accentColor": "强调色",
+    "rateApp": "给 Mealie Go 评分",
+    "accent": {
+      "orange": "橙色",
+      "green": "绿色",
+      "blue": "蓝色",
+      "purple": "紫色",
+      "red": "红色"
+    }
   },
   "welcome": {
     "title": "欢迎使用 Mealie Go",
