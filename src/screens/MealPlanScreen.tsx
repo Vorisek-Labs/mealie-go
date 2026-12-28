@@ -292,7 +292,7 @@ export default function MealPlanScreen() {
 
       {servingsEntry && (
         <QuantityModal
-          name={`${t('recipeDetail.servingsLabel')}: ${servingsEntry.recipe?.name ?? ''}`}
+          name={`${t('recipeDetail.servingsLabel')} ${servingsEntry.recipe?.name ?? ''}`}
           initial={plannedFor(planned, servingsEntry) ?? baseServings(servingsEntry.recipe)}
           onSave={saveServings}
           onClose={() => setServingsEntry(null)}
