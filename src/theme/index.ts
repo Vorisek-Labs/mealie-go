@@ -1,5 +1,5 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import { useColorScheme } from 'react-native';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { Appearance, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export type Scheme = 'light' | 'dark';
@@ -150,6 +150,11 @@ export function ThemeProvider({ children, initialPreference = 'system', initialA
   // The app was dark-only, so an unknown system scheme stays dark.
   const scheme: Scheme = preference === 'system' ? (system === 'light' ? 'light' : 'dark') : preference;
   const colors = useMemo(() => buildColors(scheme, accent), [scheme, accent]);
+
+  // Tell Android too: it colours the navigation bar from its own theme, not ours.
+  useEffect(() => {
+    Appearance.setColorScheme(preference === 'system' ? 'unspecified' : preference);
+  }, [preference]);
 
   const setPreference = useCallback(async (p: ThemePreference) => {
     setPreferenceState(p);

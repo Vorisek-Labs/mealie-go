@@ -19,6 +19,7 @@ import RecipeSortModal from '../components/RecipeSortModal';
 import { navigateToGuide } from '../navigation/navigateToGuide';
 import { SUPPORTED_LANGUAGES, setLanguage } from '../i18n';
 import type { LanguageCode } from '../i18n';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { radius, spacing, typography, makeStyles, useTheme, ACCENTS } from '../theme';
 import type { ThemePreference } from '../theme';
 
@@ -37,6 +38,7 @@ export default function SettingsScreen() {
   const styles = useStyles();
   const { t, i18n } = useTranslation();
   const { user, serverUrl, logout } = useAuth();
+  const insets = useSafeAreaInsets();
   const { preference, setPreference, scheme, accent, setAccent } = useTheme();
   const navigation = useNavigation();
   const [unitSystem, setUnitSystem] = useState<UnitSystemPreference>('original');
@@ -87,150 +89,153 @@ export default function SettingsScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.pageTitle}>{t('settings.title')}</Text>
+    // The inset is outside the ScrollView so that scrolled rows stop below the status bar.
+    <View style={[styles.container, { paddingTop: insets.top }]}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: 56 - insets.top }]}>
+        <Text style={styles.pageTitle}>{t('settings.title')}</Text>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionLabel}>{t('settings.account')}</Text>
-        <Card>
-          <Row label={t('settings.username')} value={user?.username ?? '—'} />
-          {user?.fullName ? <Row label={t('settings.name')} value={user.fullName} /> : null}
-          {user?.email ? <Row label={t('settings.email')} value={user.email} /> : null}
-          {user?.admin ? <Row label={t('settings.role')} value={t('settings.admin')} /> : null}
-        </Card>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.sectionLabel}>{t('settings.server')}</Text>
-        <Card>
-          <Row label={t('settings.url')} value={serverUrl || '—'} mono />
-          {user?.group ? <Row label={t('settings.group')} value={user.group} /> : null}
-          {user?.household ? <Row label={t('settings.household')} value={user.household} /> : null}
-        </Card>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.sectionLabel}>{t('settings.preferences')}</Text>
-        <View style={styles.card}>
-          <View style={styles.prefRow}>
-            <Text style={styles.prefLabel}>{t('settings.appearance')}</Text>
-            <View style={styles.segmented}>
-              {THEME_CHOICES.map(({ value, labelKey }) => (
-                <TouchableOpacity
-                  key={value}
-                  style={[styles.segment, preference === value && styles.segmentActive]}
-                  onPress={() => setPreference(value)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: preference === value }}
-                >
-                  <Text style={[styles.segmentText, preference === value && styles.segmentTextActive]}>
-                    {t(labelKey)}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-          <View style={styles.prefRow}>
-            <Text style={styles.prefLabel}>{t('settings.accentColor')}</Text>
-            <View style={styles.swatches}>
-              {Object.keys(ACCENTS).map(name => (
-                <TouchableOpacity
-                  key={name}
-                  style={[styles.swatch, { backgroundColor: ACCENTS[name][scheme].primary }, accent === name && styles.swatchActive]}
-                  onPress={() => setAccent(name)}
-                  hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-                  accessibilityRole="button"
-                  accessibilityLabel={t(`settings.accent.${name}`)}
-                  accessibilityState={{ selected: accent === name }}
-                />
-              ))}
-            </View>
-          </View>
-          <View style={styles.prefRow}>
-            <Text style={styles.prefLabel}>{t('settings.ingredientUnits')}</Text>
-            <View style={styles.segmented}>
-              <TouchableOpacity
-                style={[styles.segment, unitSystem === 'original' && styles.segmentActive]}
-                onPress={() => chooseUnitSystem('original')}
-              >
-                <Text style={[styles.segmentText, unitSystem === 'original' && styles.segmentTextActive]}>
-                  {t('settings.asWritten')}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.segment, unitSystem === 'metric' && styles.segmentActive]}
-                onPress={() => chooseUnitSystem('metric')}
-              >
-                <Text style={[styles.segmentText, unitSystem === 'metric' && styles.segmentTextActive]}>
-                  {t('settings.metric')}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-          <ShowHideRow label={t('settings.stepPhotos')} value={stepPhotos} onChange={chooseStepPhotos} />
-          <ShowHideRow label={t('settings.attachments')} value={attachments} onChange={chooseAttachments} />
-          <TouchableOpacity style={styles.prefRow} onPress={() => setShowSortPicker(true)}>
-            <Text style={styles.prefLabel}>{t('settings.defaultSort')}</Text>
-            <Text style={[styles.languageValue, styles.sortValue]} numberOfLines={1}>
-              {sortOption(defaultSort.key).icon} {t(`recipes.sort.${defaultSort.key}.${defaultSort.direction}`)} ›
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.prefRow} onPress={() => setShowLanguagePicker(v => !v)}>
-            <Text style={styles.prefLabel}>{t('settings.language')}</Text>
-            <Text style={styles.languageValue}>{currentLanguageLabel} ›</Text>
-          </TouchableOpacity>
-          {showLanguagePicker && (
-            <View style={styles.languageList}>
-              {SUPPORTED_LANGUAGES.map(lang => (
-                <TouchableOpacity
-                  key={lang.code}
-                  style={styles.languageRow}
-                  onPress={() => chooseLanguage(lang.code)}
-                >
-                  <Text style={[styles.languageRowText, lang.code === i18n.language && styles.languageRowTextActive]}>
-                    {lang.label}
-                  </Text>
-                  {lang.code === i18n.language ? <Text style={styles.languageCheck}>✓</Text> : null}
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>{t('settings.account')}</Text>
+          <Card>
+            <Row label={t('settings.username')} value={user?.username ?? '—'} />
+            {user?.fullName ? <Row label={t('settings.name')} value={user.fullName} /> : null}
+            {user?.email ? <Row label={t('settings.email')} value={user.email} /> : null}
+            {user?.admin ? <Row label={t('settings.role')} value={t('settings.admin')} /> : null}
+          </Card>
         </View>
-      </View>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionLabel}>{t('settings.help')}</Text>
-        <TouchableOpacity style={styles.card} onPress={() => navigateToGuide(navigation)}>
-          <View style={styles.guideRow}>
-            <Text style={styles.guideText}>{t('settings.guideLink')}</Text>
-            <Text style={styles.chevron}>›</Text>
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>{t('settings.server')}</Text>
+          <Card>
+            <Row label={t('settings.url')} value={serverUrl || '—'} mono />
+            {user?.group ? <Row label={t('settings.group')} value={user.group} /> : null}
+            {user?.household ? <Row label={t('settings.household')} value={user.household} /> : null}
+          </Card>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>{t('settings.preferences')}</Text>
+          <View style={styles.card}>
+            <View style={styles.prefRow}>
+              <Text style={styles.prefLabel}>{t('settings.appearance')}</Text>
+              <View style={styles.segmented}>
+                {THEME_CHOICES.map(({ value, labelKey }) => (
+                  <TouchableOpacity
+                    key={value}
+                    style={[styles.segment, preference === value && styles.segmentActive]}
+                    onPress={() => setPreference(value)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: preference === value }}
+                  >
+                    <Text style={[styles.segmentText, preference === value && styles.segmentTextActive]}>
+                      {t(labelKey)}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+            <View style={styles.prefRow}>
+              <Text style={styles.prefLabel}>{t('settings.accentColor')}</Text>
+              <View style={styles.swatches}>
+                {Object.keys(ACCENTS).map(name => (
+                  <TouchableOpacity
+                    key={name}
+                    style={[styles.swatch, { backgroundColor: ACCENTS[name][scheme].primary }, accent === name && styles.swatchActive]}
+                    onPress={() => setAccent(name)}
+                    hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={t(`settings.accent.${name}`)}
+                    accessibilityState={{ selected: accent === name }}
+                  />
+                ))}
+              </View>
+            </View>
+            <View style={styles.prefRow}>
+              <Text style={styles.prefLabel}>{t('settings.ingredientUnits')}</Text>
+              <View style={styles.segmented}>
+                <TouchableOpacity
+                  style={[styles.segment, unitSystem === 'original' && styles.segmentActive]}
+                  onPress={() => chooseUnitSystem('original')}
+                >
+                  <Text style={[styles.segmentText, unitSystem === 'original' && styles.segmentTextActive]}>
+                    {t('settings.asWritten')}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.segment, unitSystem === 'metric' && styles.segmentActive]}
+                  onPress={() => chooseUnitSystem('metric')}
+                >
+                  <Text style={[styles.segmentText, unitSystem === 'metric' && styles.segmentTextActive]}>
+                    {t('settings.metric')}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+            <ShowHideRow label={t('settings.stepPhotos')} value={stepPhotos} onChange={chooseStepPhotos} />
+            <ShowHideRow label={t('settings.attachments')} value={attachments} onChange={chooseAttachments} />
+            <TouchableOpacity style={styles.prefRow} onPress={() => setShowSortPicker(true)}>
+              <Text style={styles.prefLabel}>{t('settings.defaultSort')}</Text>
+              <Text style={[styles.languageValue, styles.sortValue]} numberOfLines={1}>
+                {sortOption(defaultSort.key).icon} {t(`recipes.sort.${defaultSort.key}.${defaultSort.direction}`)} ›
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.prefRow} onPress={() => setShowLanguagePicker(v => !v)}>
+              <Text style={styles.prefLabel}>{t('settings.language')}</Text>
+              <Text style={styles.languageValue}>{currentLanguageLabel} ›</Text>
+            </TouchableOpacity>
+            {showLanguagePicker && (
+              <View style={styles.languageList}>
+                {SUPPORTED_LANGUAGES.map(lang => (
+                  <TouchableOpacity
+                    key={lang.code}
+                    style={styles.languageRow}
+                    onPress={() => chooseLanguage(lang.code)}
+                  >
+                    <Text style={[styles.languageRowText, lang.code === i18n.language && styles.languageRowTextActive]}>
+                      {lang.label}
+                    </Text>
+                    {lang.code === i18n.language ? <Text style={styles.languageCheck}>✓</Text> : null}
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
           </View>
-        </TouchableOpacity>
-      </View>
+        </View>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionLabel}>{t('settings.app')}</Text>
-        <Card>
-          <Row label={t('settings.version')} value={Constants.expoConfig?.version ?? '1.0.0'} />
-          <TouchableOpacity style={styles.guideRow} onPress={openStoreListing} accessibilityRole="button">
-            <Text style={styles.guideText}>{t('settings.rateApp')}</Text>
-            <Text style={styles.chevron}>›</Text>
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>{t('settings.help')}</Text>
+          <TouchableOpacity style={styles.card} onPress={() => navigateToGuide(navigation)}>
+            <View style={styles.guideRow}>
+              <Text style={styles.guideText}>{t('settings.guideLink')}</Text>
+              <Text style={styles.chevron}>›</Text>
+            </View>
           </TouchableOpacity>
-        </Card>
-      </View>
+        </View>
 
-      <RecipeSortModal
-        visible={showSortPicker}
-        sort={defaultSort}
-        onApply={chooseDefaultSort}
-        onClose={() => setShowSortPicker(false)}
-        title={t('settings.defaultSort')}
-      />
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>{t('settings.app')}</Text>
+          <Card>
+            <Row label={t('settings.version')} value={Constants.expoConfig?.version ?? '1.0.0'} />
+            <TouchableOpacity style={styles.guideRow} onPress={openStoreListing} accessibilityRole="button">
+              <Text style={styles.guideText}>{t('settings.rateApp')}</Text>
+              <Text style={styles.chevron}>›</Text>
+            </TouchableOpacity>
+          </Card>
+        </View>
 
-      <TouchableOpacity style={styles.signOutButton} onPress={handleLogout}>
-        <Text style={styles.signOutText}>{t('settings.signOut')}</Text>
-      </TouchableOpacity>
-    </ScrollView>
+        <RecipeSortModal
+          visible={showSortPicker}
+          sort={defaultSort}
+          onApply={chooseDefaultSort}
+          onClose={() => setShowSortPicker(false)}
+          title={t('settings.defaultSort')}
+        />
+
+        <TouchableOpacity style={styles.signOutButton} onPress={handleLogout}>
+          <Text style={styles.signOutText}>{t('settings.signOut')}</Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -295,7 +300,7 @@ const useRowStyles = makeStyles((colors) => StyleSheet.create({
 
 const useStyles = makeStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  content: { paddingTop: 56, paddingBottom: spacing.xxl, gap: spacing.lg },
+  content: { paddingBottom: spacing.xxl, gap: spacing.lg },
   pageTitle: {
     fontSize: typography.size.xxl, fontWeight: typography.weight.bold,
     color: colors.textPrimary, paddingHorizontal: spacing.md,

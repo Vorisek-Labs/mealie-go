@@ -5,7 +5,6 @@ import {
 } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../lib/mealieApi';
 import { useRecipeFilterOptions } from '../hooks/useRecipeFilterOptions';
 import EmptyState from '../components/EmptyState';
@@ -71,7 +70,6 @@ export default function RecipeSuggestionsScreen({ navigation }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
   const [foods, setFoods] = useState<RecipeFood[]>([]);
   const [tools, setTools] = useState<RecipeTool[]>([]);
   const [optionsLoading, setOptionsLoading] = useState(true);
@@ -217,15 +215,15 @@ export default function RecipeSuggestionsScreen({ navigation }: Props) {
           <TouchableOpacity
             style={[
               styles.findBtn,
-              { bottom: spacing.lg + insets.bottom },
-              (selectionCount === 0 || searching) && { opacity: 0.5 },
+              // Solid when unavailable: see-through, the chips behind ran through its label.
+              selectionCount === 0 && styles.findBtnDisabled,
             ]}
             onPress={handleFindRecipes}
             disabled={selectionCount === 0 || searching}
           >
             {searching
               ? <ActivityIndicator color={colors.textInverse} size="small" />
-              : <Text style={styles.findBtnText}>
+              : <Text style={[styles.findBtnText, selectionCount === 0 && styles.findBtnTextDisabled]}>
                   {selectionCount > 0
                     ? t('suggestions.findRecipesWithCount', { count: selectionCount })
                     : t('suggestions.findRecipes')}
@@ -276,6 +274,8 @@ const useStyles = makeStyles((colors) => StyleSheet.create({
     position: 'absolute', bottom: spacing.lg, left: spacing.md, right: spacing.md,
     backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: spacing.md + 2, alignItems: 'center',
   },
+  findBtnDisabled: { backgroundColor: colors.surfaceElevated, borderWidth: 1, borderColor: colors.border },
+  findBtnTextDisabled: { color: colors.textSecondary },
   findBtnText: { color: colors.textInverse, fontSize: typography.size.lg, fontWeight: typography.weight.semibold },
   backToPicker: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
   backToPickerText: { color: colors.primary, fontSize: typography.size.md, fontWeight: typography.weight.medium },

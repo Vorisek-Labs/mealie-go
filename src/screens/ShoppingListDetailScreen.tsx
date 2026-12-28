@@ -252,7 +252,8 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
             setRemovingRecipeId(ref.recipeId);
             try {
               if (activeRecipeFilter === ref.recipeId) setActiveRecipeFilter(null);
-              await removeRecipe(ref.recipeId, Number.isInteger(ref.recipeQuantity) ? 1 : ref.recipeQuantity);
+              // All of it: taking off one serving at a time would leave the chip and its lines.
+              await removeRecipe(ref.recipeId, ref.recipeQuantity);
             } catch (e) {
               Alert.alert(t('common.error'), e instanceof Error ? e.message : t('shopping.genericRemoveRecipeError'));
             } finally {
@@ -434,7 +435,7 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
         </ScrollView>
       )}
 
-      <View style={[styles.addBar, { paddingBottom: spacing.sm + insets.bottom }]}>
+      <View style={styles.addBar}>
         <TextInput
           style={styles.addQtyInput}
           placeholder={t('shopping.qtyPlaceholder')}

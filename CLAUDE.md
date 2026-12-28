@@ -2487,8 +2487,8 @@ All source files scaffolded and ready for `npm install + prebuild`:
   through in Cook Mode or added to a shopping list. Settings has a "Rate Mealie Go" row. `expo-store-review` is native,
   so run `npx expo prebuild --platform android` before the first build with it.
 - Also in 1.11.0 (versionCode 43): add to meal plan from the recipe screen, edit a shopping item's quantity, and the
-  servings chosen on a recipe carry over to the shopping list (`recipeIncrementQuantity`; a fractional one is removed
-  whole). Mealie's meal plan entries store no servings. Play reviews come in per language: query every language.
+  servings chosen on a recipe carry over to the shopping list (`recipeIncrementQuantity`; the chip's ✕ removes
+  the recipe with all its servings). Mealie's meal plan entries store no servings. Play reviews come in per language: query every language.
 
 ### v1.11.1: categories and meal plan servings
 - `lib/categorize.ts` groups plain-text shopping lines under a food's category (display only). The edit dialog sets an
