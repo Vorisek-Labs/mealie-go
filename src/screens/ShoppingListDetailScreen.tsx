@@ -534,7 +534,7 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
           )}
 
           <TouchableOpacity
-            style={[addRecipesStyles.confirmBtn, (selectedRecipeIds.size === 0 || addingRecipes) && { opacity: 0.5 }]}
+            style={[addRecipesStyles.confirmBtn, { marginBottom: spacing.md + insets.bottom }, (selectedRecipeIds.size === 0 || addingRecipes) && { opacity: 0.5 }]}
             onPress={handleAddSelectedRecipes}
             disabled={selectedRecipeIds.size === 0 || addingRecipes}
           >
@@ -589,7 +589,7 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
           />
 
           <TouchableOpacity
-            style={[addRecipesStyles.confirmBtn, (selectedWeeks.size === 0 || addingWeeks) && { opacity: 0.5 }]}
+            style={[addRecipesStyles.confirmBtn, { marginBottom: spacing.md + insets.bottom }, (selectedWeeks.size === 0 || addingWeeks) && { opacity: 0.5 }]}
             onPress={handleAddSelectedWeeks}
             disabled={selectedWeeks.size === 0 || addingWeeks}
           >
