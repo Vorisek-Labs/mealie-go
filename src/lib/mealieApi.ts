@@ -258,6 +258,12 @@ async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs =
   }
 }
 
+// A proxy that can't reach Mealie answers with a whole web page. Show its title, not its source.
+function errorBody(text: string): string {
+  if (!/^\s*<(?:!doctype|html|!--)/i.test(text)) return text.slice(0, 300);
+  return /<title>([^<]*)<\/title>/i.exec(text)?.[1].trim() || 'the server returned an error page';
+}
+
 // timeoutMs 0 means no limit, for calls where the server does long work.
 async function request<T>(path: string, options: RequestInit & { timeoutMs?: number } = {}): Promise<T> {
   const [serverUrl, token, proxyHeaders] = await Promise.all([getServerUrl(), getToken(), getProxyHeaders()]);
@@ -275,7 +281,7 @@ async function request<T>(path: string, options: RequestInit & { timeoutMs?: num
   if (res.status === 401) throw unauthorized();
   if (!res.ok) {
     const text = await res.text().catch(() => res.statusText);
-    throw new Error(`${res.status}: ${text}`);
+    throw new Error(`${res.status}: ${errorBody(text)}`);
   }
   if (res.status === 204) return undefined as unknown as T;
   return res.json() as Promise<T>;
@@ -405,10 +411,10 @@ async function streamRecipeImport(
       if (xhr.status === 404 || xhr.status === 405) return settle(() => resolve(null));
       if (xhr.status === 401) return settle(() => reject(unauthorized()));
       if (GATEWAY_STATUSES.has(xhr.status)) {
-        return settle(() => reject(new ImportConnectionError(`${xhr.status}: ${xhr.responseText}`)));
+        return settle(() => reject(new ImportConnectionError(`${xhr.status}: ${errorBody(xhr.responseText)}`)));
       }
       if (xhr.status < 200 || xhr.status >= 300) {
-        return settle(() => reject(new Error(`${xhr.status}: ${xhr.responseText || 'Request failed'}`)));
+        return settle(() => reject(new Error(`${xhr.status}: ${errorBody(xhr.responseText) || 'Request failed'}`)));
       }
       drain();
       // A trailing event without its closing blank line.
@@ -432,7 +438,7 @@ async function requestMultipart<T>(path: string, method: string, form: FormData)
   if (res.status === 401) throw unauthorized();
   if (!res.ok) {
     const text = await res.text().catch(() => res.statusText);
-    throw new Error(`${res.status}: ${text}`);
+    throw new Error(`${res.status}: ${errorBody(text)}`);
   }
   if (res.status === 204) return undefined as unknown as T;
   return res.json() as Promise<T>;
@@ -564,7 +570,7 @@ export async function login(
     // header, an IP allowlist, or a block page. Showing "invalid username
     // or password" here would be actively misleading, since the actual
     // credentials were never checked.
-    throw new Error(`${res.status}: ${text.slice(0, 300) || res.statusText}`);
+    throw new Error(`${res.status}: ${errorBody(text) || res.statusText}`);
   }
   const data = await res.json();
   return { token: data.access_token as string, serverUrl: resolvedBase };
@@ -668,7 +674,7 @@ export async function exchangeNativeOidcCode(
     headers: { ...headersToRecord(proxyHeaders), 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`${res.status}: ${await res.text().catch(() => res.statusText)}`);
+  if (!res.ok) throw new Error(`${res.status}: ${errorBody(await res.text().catch(() => res.statusText))}`);
   const data = await res.json();
   if (typeof data?.access_token !== 'string') throw new Error('The server did not return a token.');
   return data.access_token;

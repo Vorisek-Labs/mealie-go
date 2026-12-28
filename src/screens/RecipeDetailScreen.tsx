@@ -510,6 +510,9 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
   if (error || !recipe) {
     return (
       <View style={styles.centered}>
+        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+          <Text style={styles.backButtonText}>‹</Text>
+        </TouchableOpacity>
         <Text style={styles.errorText}>{error ?? t('recipeDetail.notFound')}</Text>
         <TouchableOpacity onPress={load}>
           <Text style={styles.retryText}>{t('common.retry')}</Text>
