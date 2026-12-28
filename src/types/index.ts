@@ -50,6 +50,8 @@ export interface RecipeUnit {
 export interface RecipeFood {
   id?: string;
   name: string;
+  pluralName?: string;
+  labelId?: string;
   aliases?: FoodOrUnitAlias[];
 }
 

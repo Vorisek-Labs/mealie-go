@@ -249,7 +249,9 @@
     "mealPlanWeeksAddedMsg_other": "Added ingredients for {{count}} recipes from your meal plan.",
     "mealPlanWeeksEmptyMsg": "No recipes were planned for the selected week(s).",
     "editQuantity": "Change quantity",
-    "genericQuantityError": "Could not change the quantity"
+    "genericQuantityError": "Could not change the quantity",
+    "category": "Category",
+    "categoryAuto": "Automatic"
   },
   "recipeEdit": {
     "genericLoadErrorTitle": "Could not load recipe",

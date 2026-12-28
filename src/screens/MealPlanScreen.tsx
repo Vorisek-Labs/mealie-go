@@ -8,6 +8,10 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import { useMealPlan } from '../hooks/useMealPlan';
 import { api } from '../lib/mealieApi';
+import QuantityModal from '../components/QuantityModal';
+import { baseServings, getPlannedServings, plannedFor, setPlannedServings } from '../lib/planServings';
+import type { PlannedServings } from '../lib/planServings';
+import { roundQty } from '../lib/shoppingItems';
 import { localIsoDate } from '../lib/localDate';
 import { navigateToGuide } from '../navigation/navigateToGuide';
 import type { MealPlanStackParams } from '../navigation/RootNavigator';
@@ -118,8 +122,19 @@ export default function MealPlanScreen() {
     setShowAdd(true);
   };
 
-  const openRecipe = (recipe: RecipeSummary) => {
-    navigation.navigate('RecipeDetail', { slug: recipe.slug, name: recipe.name });
+  const [planned, setPlanned] = useState<PlannedServings>({});
+  const [servingsEntry, setServingsEntry] = useState<MealPlanEntry | null>(null);
+  // Re-read on focus: the recipe screen can add entries with their own servings.
+  useFocusEffect(useCallback(() => { getPlannedServings().then(setPlanned); }, []));
+
+  const openRecipe = (recipe: RecipeSummary, servings?: number) => {
+    navigation.navigate('RecipeDetail', { slug: recipe.slug, name: recipe.name, servings });
+  };
+
+  const saveServings = async (servings: number) => {
+    if (!servingsEntry || servings <= 0) return;
+    setPlanned(await setPlannedServings(servingsEntry, servings));
+    setServingsEntry(null);
   };
 
   const handleAddRecipe = async (recipe: RecipeSummary) => {
@@ -243,7 +258,7 @@ export default function MealPlanScreen() {
               ) : entriesByType[type].map(entry => (
                 <View key={entry.id} style={[styles.mealEntry, entry.recipeId ? null : styles.mealEntryNote]}>
                   {entry.recipe?.slug ? (
-                    <TouchableOpacity style={styles.mealNameTouch} onPress={() => openRecipe(entry.recipe!)}>
+                    <TouchableOpacity style={styles.mealNameTouch} onPress={() => openRecipe(entry.recipe!, plannedFor(planned, entry))}>
                       <Text style={styles.mealName}>{entry.recipe.name}</Text>
                     </TouchableOpacity>
                   ) : (
@@ -251,6 +266,16 @@ export default function MealPlanScreen() {
                       {entry.recipe?.name ?? entry.title ?? t('mealPlan.untitled')}
                     </Text>
                   )}
+                  {entry.recipeId && entry.recipe ? (
+                    <TouchableOpacity
+                      onPress={() => setServingsEntry(entry)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('recipeDetail.servingsLabel')}
+                    >
+                      <Text style={styles.noteTag}>🍽 {roundQty(plannedFor(planned, entry) ?? baseServings(entry.recipe))}</Text>
+                    </TouchableOpacity>
+                  ) : null}
                   {!entry.recipeId && (
                     <Text style={styles.noteTag}>{t('mealPlan.noteTag')}</Text>
                   )}
@@ -263,6 +288,15 @@ export default function MealPlanScreen() {
           ))}
           <View style={{ height: spacing.xxl }} />
         </ScrollView>
+      )}
+
+      {servingsEntry && (
+        <QuantityModal
+          name={`${t('recipeDetail.servingsLabel')}: ${servingsEntry.recipe?.name ?? ''}`}
+          initial={plannedFor(planned, servingsEntry) ?? baseServings(servingsEntry.recipe)}
+          onSave={saveServings}
+          onClose={() => setServingsEntry(null)}
+        />
       )}
 
       <Modal visible={showAdd} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowAdd(false)}>

@@ -246,7 +246,7 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
       // was never a servings count.
       const base = data.recipeServings || data.recipeYieldQuantity || 1;
       setOriginalServings(base);
-      setServings(base);
+      setServings(route.params.servings ?? base);
       // The stars show and set the user's own rating, like Mealie's web app.
       // `data.rating` is everyone's average. Not worth failing the page over.
       const editsBefore = ratingEdits.current;
@@ -258,7 +258,7 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [slug, t]);
+  }, [slug, t, route.params.servings]);
 
   // Refetches every time this screen regains focus, not just on first mount --
   // RecipeEditScreen is pushed onto the same stack and pops back via
@@ -951,7 +951,7 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
         </View>
       </Modal>
 
-      {showPlanPicker && <AddToPlanModal recipeId={recipe.id} onClose={() => setShowPlanPicker(false)} />}
+      {showPlanPicker && <AddToPlanModal recipe={recipe} servings={servings} onClose={() => setShowPlanPicker(false)} />}
 
       <CookModeModal
         visible={showCookMode}

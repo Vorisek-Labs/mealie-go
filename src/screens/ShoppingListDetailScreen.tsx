@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, StyleSheet, Text,
   TextInput, TouchableOpacity, View, ScrollView,
@@ -13,6 +13,7 @@ import { localIsoDate } from '../lib/localDate';
 import { findPossibleMatchIds } from '../lib/shoppingMatch';
 import { groupByLabel } from '../lib/shoppingGroups';
 import { itemLabel, roundQty } from '../lib/shoppingItems';
+import { buildFoodIndex, withCategories } from '../lib/categorize';
 import QuantityModal from '../components/QuantityModal';
 import EmptyState from '../components/EmptyState';
 import { radius, spacing, typography, makeStyles, useTheme } from '../theme';
@@ -47,7 +48,7 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
   const { listId, listName } = route.params;
   const {
     list, labels, loading, error, refresh,
-    addItem, toggleItem, setQuantity, deleteItem,
+    addItem, toggleItem, editItem, deleteItem,
     addFromMealPlanWeeks, addRecipes, removeRecipe, mergeDuplicates, duplicateCount,
   } = useShoppingListDetail(listId);
 
@@ -86,10 +87,16 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
     }
   };
 
-  const saveQuantity = async (quantity: number) => {
+  // Food categories, to group plain-text lines. Not worth an error if it fails.
+  const [foodIndex, setFoodIndex] = useState(() => new Map<string, string>());
+  useEffect(() => {
+    api.getFoods().then(data => setFoodIndex(buildFoodIndex(data.items))).catch(() => {});
+  }, []);
+
+  const saveItem = async (quantity: number, labelId?: string | null) => {
     if (!editingItem) return;
     try {
-      await setQuantity(editingItem, quantity);
+      await editItem(editingItem, quantity, labelId);
       setEditingItem(null);
     } catch (e) {
       Alert.alert(t('common.error'), e instanceof Error ? e.message : t('shopping.genericQuantityError'));
@@ -272,7 +279,10 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
   const possibleMatchIds = useMemo(() => findPossibleMatchIds(unchecked), [unchecked]);
 
   // Group unchecked by label
-  const groups = groupByLabel(unchecked, labels);
+  // Grouping works on copies; taps and edits use the item as the server has it.
+  const byId = new Map(unchecked.map(i => [i.id, i]));
+  const groups = groupByLabel(withCategories(unchecked, foodIndex), labels)
+    .map(g => ({ ...g, items: g.items.map(i => byId.get(i.id)!) }));
   const hasLabels = labels.length > 0;
 
   const explainPossibleMatch = () => Alert.alert(
@@ -459,7 +469,9 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
         <QuantityModal
           name={itemLabel(editingItem) ?? t('shopping.itemFallback')}
           initial={editingItem.quantity ?? 0}
-          onSave={saveQuantity}
+          onSave={saveItem}
+          labels={labels}
+          initialLabelId={editingItem.labelId ?? null}
           onClose={() => setEditingItem(null)}
         />
       )}

@@ -2489,3 +2489,9 @@ All source files scaffolded and ready for `npm install + prebuild`:
 - Also in 1.11.0 (versionCode 43): add to meal plan from the recipe screen, edit a shopping item's quantity, and the
   servings chosen on a recipe carry over to the shopping list (`recipeIncrementQuantity`; a fractional one is removed
   whole). Mealie's meal plan entries store no servings. Play reviews come in per language: query every language.
+
+### v1.11.1: categories and meal plan servings
+- `lib/categorize.ts` groups plain-text shopping lines under a food's category (display only). The edit dialog sets an
+  item's own category.
+- Meal plan servings live on the device (`lib/planServings.ts`), since Mealie stores none, and scale "From meal plan".
+- Rounder `radius` tokens and a pill behind the active tab (Material 3 look, asked for in a review).

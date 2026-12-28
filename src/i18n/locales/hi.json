@@ -266,7 +266,9 @@
     "mealPlanWeeksAddedMsg_other": "आपकी भोजन योजना से {{count}} व्यंजनों की सामग्री जोड़ी गई।",
     "mealPlanWeeksEmptyMsg": "चुने गए सप्ताह(हों) के लिए कोई व्यंजन योजनाबद्ध नहीं था।",
     "editQuantity": "मात्रा बदलें",
-    "genericQuantityError": "मात्रा नहीं बदली जा सकी"
+    "genericQuantityError": "मात्रा नहीं बदली जा सकी",
+    "category": "श्रेणी",
+    "categoryAuto": "स्वचालित"
   },
   "cookbooks": {
     "title": "कुकबुक",

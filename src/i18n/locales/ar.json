@@ -259,7 +259,9 @@
     "mealPlanWeeksAddedMsg_other": "تمت إضافة مكونات {{count}} وصفة من خطة وجباتك.",
     "mealPlanWeeksEmptyMsg": "لم تكن هناك وصفات مخططة للأسبوع (الأسابيع) المحددة.",
     "editQuantity": "تغيير الكمية",
-    "genericQuantityError": "تعذّر تغيير الكمية"
+    "genericQuantityError": "تعذّر تغيير الكمية",
+    "category": "الفئة",
+    "categoryAuto": "تلقائي"
   },
   "cookbooks": {
     "title": "كتب الطبخ",

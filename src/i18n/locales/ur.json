@@ -266,7 +266,9 @@
     "mealPlanWeeksAddedMsg_other": "آپ کے کھانے کے منصوبے سے {{count}} ترکیبوں کے اجزاء شامل کر دیے گئے۔",
     "mealPlanWeeksEmptyMsg": "منتخب ہفتے/ہفتوں کے لیے کوئی ترکیب طے شدہ نہیں تھی۔",
     "editQuantity": "مقدار تبدیل کریں",
-    "genericQuantityError": "مقدار تبدیل نہیں ہو سکی"
+    "genericQuantityError": "مقدار تبدیل نہیں ہو سکی",
+    "category": "زمرہ",
+    "categoryAuto": "خودکار"
   },
   "cookbooks": {
     "title": "کک بکس",

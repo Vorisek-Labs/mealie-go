@@ -213,9 +213,10 @@ export const typography = {
 };
 
 export const radius = {
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 24,
+  // Rounder than before, after Material 3 Expressive.
+  sm: 12,
+  md: 16,
+  lg: 24,
+  xl: 32,
   full: 999,
 };
