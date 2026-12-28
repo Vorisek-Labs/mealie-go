@@ -165,7 +165,9 @@ function MainTabs() {
         tabBarLabel: TAB_LABELS[route.name] ?? route.name,
         tabBarIcon: ({ focused }) => (
           // The Material 3 pill behind the current tab, in the accent colour.
-          <View style={{ paddingHorizontal: 18, borderRadius: 999, backgroundColor: focused ? `${colors.primary}33` : 'transparent' }}>
+          // Sized explicitly: React Navigation's icon box is narrower than the pill, and padding
+          // alone left the emoji no width, so it disappeared.
+          <View style={{ width: 56, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 999, backgroundColor: focused ? `${colors.primary}33` : 'transparent' }}>
             <Text style={{ fontSize: 18, opacity: focused ? 1 : 0.5 }}>
               {TAB_ICONS[route.name] ?? '●'}
             </Text>
