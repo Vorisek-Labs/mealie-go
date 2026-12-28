@@ -28,7 +28,10 @@ export default function QuantityModal({ name, initial, onSave, onClose, labels =
     .sort((a, b) => Number(b.id === initialLabelId) - Number(a.id === initialLabelId));
   // Many locales type decimals with a comma.
   const value = Number(text.trim().replace(',', '.'));
-  const valid = text.trim() !== '' && Number.isFinite(value) && value >= 0;
+  // An item that has no quantity can change category without being given one.
+  const valid = text.trim() === ''
+    ? !initial && labelId !== initialLabelId
+    : Number.isFinite(value) && value >= 0;
 
   const step = (by: number) => setText(String(Math.max(0, Math.round(((valid ? value : 0) + by) * 100) / 100)));
 
