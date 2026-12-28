@@ -1108,10 +1108,11 @@ export const api = {
   // Add one or more recipes' ingredients to a shopping list in a single request.
   // The endpoint takes a JSON array even for one recipe — omitting
   // recipeIngredients lets the server pull each recipe's full ingredient list itself.
-  addRecipesToShoppingList: (listId: string, recipeIds: string[]) =>
+  // `scale` multiplies every ingredient quantity (2 = double the recipe).
+  addRecipesToShoppingList: (listId: string, recipeIds: string[], scale = 1) =>
     request<ShoppingListWithItems>(`/api/households/shopping/lists/${listId}/recipe`, {
       method: 'POST',
-      body: JSON.stringify(recipeIds.map(recipeId => ({ recipeId, recipeIncrementQuantity: 1 }))),
+      body: JSON.stringify(recipeIds.map(recipeId => ({ recipeId, recipeIncrementQuantity: scale }))),
     }),
 
   // Removes (or decrements, if the recipe was added more than once) exactly

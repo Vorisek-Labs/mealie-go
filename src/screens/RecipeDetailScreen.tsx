@@ -15,6 +15,7 @@ import { api, isImageFileName, recipeAssetUrl, recipeImageSource } from '../lib/
 import ImageViewerModal from '../components/ImageViewerModal';
 import { promptSaveOrShare } from '../lib/saveFile';
 import type { ViewableImage } from '../components/ImageViewerModal';
+import AddToPlanModal from '../components/AddToPlanModal';
 import CookModeModal from '../components/CookModeModal';
 import { maybeRequestReview } from '../lib/reviewPrompt';
 import StepContent from '../components/StepContent';
@@ -169,6 +170,7 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
   const [addingToListId, setAddingToListId] = useState<string | null>(null);
 
   const [showCookMode, setShowCookMode] = useState(false);
+  const [showPlanPicker, setShowPlanPicker] = useState(false);
 
   const scale = servings / (originalServings || 1);
 
@@ -448,7 +450,8 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
     if (!recipe) return;
     setAddingToListId(list.id);
     try {
-      await api.addRecipesToShoppingList(list.id, [recipe.id]);
+      // The servings chosen on screen carry over to the list.
+      await api.addRecipesToShoppingList(list.id, [recipe.id], scale);
       setShowListPicker(false);
       Alert.alert(t('recipeDetail.addedTitle'), t('recipeDetail.addedToListMsg', { name: list.name }));
       maybeRequestReview();
@@ -691,6 +694,9 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
               </View>
               <TouchableOpacity style={styles.addToListBtn} onPress={openListPicker}>
                 <Text style={styles.addToListBtnText}>{t('recipeDetail.addToShoppingListButton')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.addToListBtn} onPress={() => setShowPlanPicker(true)}>
+                <Text style={styles.addToListBtnText}>{t('recipeDetail.addToPlanButton')}</Text>
               </TouchableOpacity>
               {ingredientDisplayLines.length === 0 ? (
                 <Text style={styles.emptyText}>{t('recipeDetail.noIngredients')}</Text>
@@ -944,6 +950,8 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
           </View>
         </View>
       </Modal>
+
+      {showPlanPicker && <AddToPlanModal recipeId={recipe.id} onClose={() => setShowPlanPicker(false)} />}
 
       <CookModeModal
         visible={showCookMode}

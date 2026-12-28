@@ -21,7 +21,8 @@
     "savedMsg": "Salvo no seu dispositivo.",
     "saveFailedTitle": "Não foi possível salvar",
     "saveFailedMsg": "O arquivo não pôde ser salvo.",
-    "sharingUnavailable": "Compartilhamento não está disponível neste dispositivo."
+    "sharingUnavailable": "Compartilhamento não está disponível neste dispositivo.",
+    "save": "Salvar"
   },
   "time": {
     "hrMin": "{{hours}} h {{minutes}} min",
@@ -263,7 +264,9 @@
     "addWeeksButtonNone": "Selecione uma semana",
     "mealPlanWeeksAddedMsg_one": "Ingredientes de {{count}} receita do seu plano de refeições foram adicionados.",
     "mealPlanWeeksAddedMsg_other": "Ingredientes de {{count}} receitas do seu plano de refeições foram adicionados.",
-    "mealPlanWeeksEmptyMsg": "Nenhuma receita estava planejada para a(s) semana(s) selecionada(s)."
+    "mealPlanWeeksEmptyMsg": "Nenhuma receita estava planejada para a(s) semana(s) selecionada(s).",
+    "editQuantity": "Alterar quantidade",
+    "genericQuantityError": "Não foi possível alterar a quantidade"
   },
   "cookbooks": {
     "title": "Livros de receitas",
@@ -414,7 +417,9 @@
     "imageSavedTitle": "Salvo",
     "imageSavedMsg": "Salvo em {{uri}}",
     "imageSaveFailedTitle": "Não foi possível salvar",
-    "imageSaveFailedMsg": "O arquivo não pôde ser salvo."
+    "imageSaveFailedMsg": "O arquivo não pôde ser salvo.",
+    "addToPlanButton": "Adicionar ao plano de refeições",
+    "addedToPlanMsg": "Adicionado ao seu plano de refeições."
   },
   "ingredientReview": {
     "genericParseError": "Não foi possível analisar os ingredientes",

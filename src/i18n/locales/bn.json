@@ -21,7 +21,8 @@
     "savedMsg": "আপনার ডিভাইসে সংরক্ষিত হয়েছে।",
     "saveFailedTitle": "সংরক্ষণ করা যায়নি",
     "saveFailedMsg": "ফাইলটি সংরক্ষণ করা যায়নি।",
-    "sharingUnavailable": "এই ডিভাইসে শেয়ার করা উপলব্ধ নয়।"
+    "sharingUnavailable": "এই ডিভাইসে শেয়ার করা উপলব্ধ নয়।",
+    "save": "সংরক্ষণ করুন"
   },
   "time": {
     "hrMin": "{{hours}} ঘ. {{minutes}} মি.",
@@ -263,7 +264,9 @@
     "addWeeksButtonNone": "একটি সপ্তাহ নির্বাচন করুন",
     "mealPlanWeeksAddedMsg_one": "আপনার খাদ্য পরিকল্পনা থেকে {{count}}টি রেসিপির উপকরণ যোগ করা হয়েছে।",
     "mealPlanWeeksAddedMsg_other": "আপনার খাদ্য পরিকল্পনা থেকে {{count}}টি রেসিপির উপকরণ যোগ করা হয়েছে।",
-    "mealPlanWeeksEmptyMsg": "নির্বাচিত সপ্তাহ(গুলি)-এর জন্য কোনো রেসিপি পরিকল্পিত ছিল না।"
+    "mealPlanWeeksEmptyMsg": "নির্বাচিত সপ্তাহ(গুলি)-এর জন্য কোনো রেসিপি পরিকল্পিত ছিল না।",
+    "editQuantity": "পরিমাণ বদলান",
+    "genericQuantityError": "পরিমাণ বদলানো যায়নি"
   },
   "cookbooks": {
     "title": "কুকবুক",
@@ -414,7 +417,9 @@
     "imageSavedTitle": "সংরক্ষিত",
     "imageSavedMsg": "{{uri}}-এ সংরক্ষিত",
     "imageSaveFailedTitle": "সংরক্ষণ করা যায়নি",
-    "imageSaveFailedMsg": "ফাইলটি সংরক্ষণ করা যায়নি।"
+    "imageSaveFailedMsg": "ফাইলটি সংরক্ষণ করা যায়নি।",
+    "addToPlanButton": "মিল প্ল্যানে যোগ করুন",
+    "addedToPlanMsg": "আপনার মিল প্ল্যানে যোগ করা হয়েছে।"
   },
   "ingredientReview": {
     "genericParseError": "উপকরণ পার্স করা যায়নি",

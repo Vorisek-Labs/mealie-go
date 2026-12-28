@@ -78,6 +78,13 @@ export function useShoppingListDetail(listId: string) {
     setList(prev => prev ? { ...prev, listItems: applyItemChanges(prev.listItems, effective) } : prev);
   }, []);
 
+  const setQuantity = useCallback(async (item: ShoppingListItem, quantity: number) => {
+    const changes = await api.updateShoppingItem(item.id, { ...item, quantity });
+    const reported = changes.updatedItems.some(i => i.id === item.id);
+    const effective = reported ? changes : { ...changes, updatedItems: [...changes.updatedItems, { ...item, quantity }] };
+    setList(prev => prev ? { ...prev, listItems: applyItemChanges(prev.listItems, effective) } : prev);
+  }, []);
+
   const deleteItem = useCallback(async (itemId: string) => {
     await api.deleteShoppingItem(itemId);
     setList(prev => prev
@@ -112,8 +119,8 @@ export function useShoppingListDetail(listId: string) {
     await refresh();
   }, [listId, refresh]);
 
-  const removeRecipe = useCallback(async (recipeId: string) => {
-    await api.removeRecipeFromShoppingList(listId, recipeId);
+  const removeRecipe = useCallback(async (recipeId: string, decrementQuantity?: number) => {
+    await api.removeRecipeFromShoppingList(listId, recipeId, decrementQuantity);
     await refresh();
   }, [listId, refresh]);
 
@@ -160,7 +167,7 @@ export function useShoppingListDetail(listId: string) {
 
   return {
     list, labels, loading, error, refresh,
-    addItem, toggleItem, deleteItem,
+    addItem, toggleItem, setQuantity, deleteItem,
     addFromMealPlanWeeks, addRecipes, removeRecipe, mergeDuplicates, duplicateCount,
   };
 }

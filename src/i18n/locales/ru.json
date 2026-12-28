@@ -21,7 +21,8 @@
     "savedMsg": "Сохранено на вашем устройстве.",
     "saveFailedTitle": "Не удалось сохранить",
     "saveFailedMsg": "Не удалось сохранить файл.",
-    "sharingUnavailable": "Отправка недоступна на этом устройстве."
+    "sharingUnavailable": "Отправка недоступна на этом устройстве.",
+    "save": "Сохранить"
   },
   "time": {
     "hrMin": "{{hours}} ч {{minutes}} мин",
@@ -277,7 +278,9 @@
     "mealPlanWeeksAddedMsg_few": "Добавлены ингредиенты {{count}} рецептов из вашего плана питания.",
     "mealPlanWeeksAddedMsg_many": "Добавлены ингредиенты {{count}} рецептов из вашего плана питания.",
     "mealPlanWeeksAddedMsg_other": "Добавлены ингредиенты {{count}} рецепта из вашего плана питания.",
-    "mealPlanWeeksEmptyMsg": "На выбранную неделю (недели) не было запланировано рецептов."
+    "mealPlanWeeksEmptyMsg": "На выбранную неделю (недели) не было запланировано рецептов.",
+    "editQuantity": "Изменить количество",
+    "genericQuantityError": "Не удалось изменить количество"
   },
   "cookbooks": {
     "title": "Кулинарные книги",
@@ -428,7 +431,9 @@
     "imageSavedTitle": "Сохранено",
     "imageSavedMsg": "Сохранено в {{uri}}",
     "imageSaveFailedTitle": "Не удалось сохранить",
-    "imageSaveFailedMsg": "Не удалось сохранить файл."
+    "imageSaveFailedMsg": "Не удалось сохранить файл.",
+    "addToPlanButton": "Добавить в план питания",
+    "addedToPlanMsg": "Добавлено в план питания."
   },
   "ingredientReview": {
     "genericParseError": "Не удалось разобрать ингредиенты",

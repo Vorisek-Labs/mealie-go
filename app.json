@@ -20,7 +20,7 @@
         "backgroundColor": "#0F0D0A"
       },
       "package": "com.voriseklabs.mealiego",
-      "versionCode": 42,
+      "versionCode": 43,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW"

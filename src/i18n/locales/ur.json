@@ -21,7 +21,8 @@
     "savedMsg": "آپ کے ڈیوائس میں محفوظ ہو گیا۔",
     "saveFailedTitle": "محفوظ نہیں کیا جا سکا",
     "saveFailedMsg": "فائل محفوظ نہیں کی جا سکی۔",
-    "sharingUnavailable": "اس ڈیوائس پر شیئرنگ دستیاب نہیں ہے۔"
+    "sharingUnavailable": "اس ڈیوائس پر شیئرنگ دستیاب نہیں ہے۔",
+    "save": "محفوظ کریں"
   },
   "time": {
     "hrMin": "{{hours}} گھنٹے {{minutes}} منٹ",
@@ -263,7 +264,9 @@
     "addWeeksButtonNone": "ایک ہفتہ منتخب کریں",
     "mealPlanWeeksAddedMsg_one": "آپ کے کھانے کے منصوبے سے {{count}} ترکیب کے اجزاء شامل کر دیے گئے۔",
     "mealPlanWeeksAddedMsg_other": "آپ کے کھانے کے منصوبے سے {{count}} ترکیبوں کے اجزاء شامل کر دیے گئے۔",
-    "mealPlanWeeksEmptyMsg": "منتخب ہفتے/ہفتوں کے لیے کوئی ترکیب طے شدہ نہیں تھی۔"
+    "mealPlanWeeksEmptyMsg": "منتخب ہفتے/ہفتوں کے لیے کوئی ترکیب طے شدہ نہیں تھی۔",
+    "editQuantity": "مقدار تبدیل کریں",
+    "genericQuantityError": "مقدار تبدیل نہیں ہو سکی"
   },
   "cookbooks": {
     "title": "کک بکس",
@@ -414,7 +417,9 @@
     "imageSavedTitle": "محفوظ ہو گیا",
     "imageSavedMsg": "{{uri}} میں محفوظ ہو گیا",
     "imageSaveFailedTitle": "محفوظ نہیں کیا جا سکا",
-    "imageSaveFailedMsg": "فائل محفوظ نہیں کی جا سکی۔"
+    "imageSaveFailedMsg": "فائل محفوظ نہیں کی جا سکی۔",
+    "addToPlanButton": "کھانے کے منصوبے میں شامل کریں",
+    "addedToPlanMsg": "آپ کے کھانے کے منصوبے میں شامل کر دیا گیا۔"
   },
   "ingredientReview": {
     "genericParseError": "اجزاء کا تجزیہ نہیں کیا جا سکا",

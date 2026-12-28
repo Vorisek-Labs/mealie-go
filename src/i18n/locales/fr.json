@@ -21,7 +21,8 @@
     "savedMsg": "Enregistré sur votre appareil.",
     "saveFailedTitle": "Échec de l'enregistrement",
     "saveFailedMsg": "Le fichier n'a pas pu être enregistré.",
-    "sharingUnavailable": "Le partage n'est pas disponible sur cet appareil."
+    "sharingUnavailable": "Le partage n'est pas disponible sur cet appareil.",
+    "save": "Enregistrer"
   },
   "time": {
     "hrMin": "{{hours}} h {{minutes}} min",
@@ -263,7 +264,9 @@
     "addWeeksButtonNone": "Sélectionner une semaine",
     "mealPlanWeeksAddedMsg_one": "Les ingrédients de {{count}} recette de votre planning des repas ont été ajoutés.",
     "mealPlanWeeksAddedMsg_other": "Les ingrédients de {{count}} recettes de votre planning des repas ont été ajoutés.",
-    "mealPlanWeeksEmptyMsg": "Aucune recette n’était prévue pour la ou les semaines sélectionnées."
+    "mealPlanWeeksEmptyMsg": "Aucune recette n’était prévue pour la ou les semaines sélectionnées.",
+    "editQuantity": "Modifier la quantité",
+    "genericQuantityError": "Impossible de modifier la quantité"
   },
   "cookbooks": {
     "title": "Livres de recettes",
@@ -414,7 +417,9 @@
     "imageSavedTitle": "Enregistré",
     "imageSavedMsg": "Enregistré dans {{uri}}",
     "imageSaveFailedTitle": "Échec de l'enregistrement",
-    "imageSaveFailedMsg": "Le fichier n'a pas pu être enregistré."
+    "imageSaveFailedMsg": "Le fichier n'a pas pu être enregistré.",
+    "addToPlanButton": "Ajouter au planning de repas",
+    "addedToPlanMsg": "Ajouté à votre planning de repas."
   },
   "ingredientReview": {
     "genericParseError": "Impossible d'analyser les ingrédients",
