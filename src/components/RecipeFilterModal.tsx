@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator, Modal, ScrollView, StyleSheet, Text, TextInput,
+  ActivityIndicator, KeyboardAvoidingView, Modal, ScrollView, StyleSheet, Text, TextInput,
   TouchableOpacity, View,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -67,7 +67,8 @@ export default function RecipeFilterModal({ visible, loading, options, filters, 
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View style={styles.container}>
+      {/* Android doesn't resize for the keyboard, which would cover the section search boxes. */}
+      <KeyboardAvoidingView style={styles.container} behavior="padding">
         <View style={styles.header}>
           <TouchableOpacity onPress={onClose}>
             <Text style={styles.cancel}>{t('common.cancel')}</Text>
@@ -132,7 +133,7 @@ export default function RecipeFilterModal({ visible, loading, options, filters, 
             {draftCount > 0 ? t('common.applyWithCount', { count: draftCount }) : t('common.apply')}
           </Text>
         </TouchableOpacity>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

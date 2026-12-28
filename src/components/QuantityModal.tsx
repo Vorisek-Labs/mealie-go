@@ -23,6 +23,9 @@ export default function QuantityModal({ name, initial, onSave, onClose, labels =
   const [text, setText] = useState(initial ? String(roundQty(initial)) : '');
   const [saving, setSaving] = useState(false);
   const [labelId, setLabelId] = useState(initialLabelId);
+  // The current category goes first so it is in view; the order holds while tapping others.
+  const choices = [{ id: null as string | null, name: t('shopping.categoryAuto') }, ...labels]
+    .sort((a, b) => Number(b.id === initialLabelId) - Number(a.id === initialLabelId));
   // Many locales type decimals with a comma.
   const value = Number(text.trim().replace(',', '.'));
   const valid = text.trim() !== '' && Number.isFinite(value) && value >= 0;
@@ -60,7 +63,7 @@ export default function QuantityModal({ name, initial, onSave, onClose, labels =
             <>
               <Text style={styles.heading}>{t('shopping.category')}</Text>
               <ScrollView style={styles.chipScroll} contentContainerStyle={styles.chips}>
-                {[{ id: null, name: t('shopping.categoryAuto') }, ...labels].map(l => (
+                {choices.map(l => (
                   <TouchableOpacity
                     key={l.id ?? 'auto'}
                     style={[styles.chip, labelId === l.id && styles.chipActive]}

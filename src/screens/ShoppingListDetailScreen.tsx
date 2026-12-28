@@ -12,7 +12,7 @@ import { api } from '../lib/mealieApi';
 import { localIsoDate } from '../lib/localDate';
 import { findPossibleMatchIds } from '../lib/shoppingMatch';
 import { groupByLabel } from '../lib/shoppingGroups';
-import { itemLabel, roundQty } from '../lib/shoppingItems';
+import { roundQty, shownLabel } from '../lib/shoppingItems';
 import { buildFoodIndex, withCategories } from '../lib/categorize';
 import QuantityModal from '../components/QuantityModal';
 import EmptyState from '../components/EmptyState';
@@ -106,7 +106,7 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
   const handleDelete = (item: ShoppingListItem) => {
     Alert.alert(
       t('shopping.removeItemTitle'),
-      t('shopping.removeItemMsg', { name: itemLabel(item) }),
+      t('shopping.removeItemMsg', { name: shownLabel(item) }),
       [
         { text: t('common.cancel'), style: 'cancel' },
         { text: t('shopping.remove'), style: 'destructive', onPress: () => deleteItem(item.id) },
@@ -291,7 +291,7 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
   );
 
   const renderItem = (item: ShoppingListItem) => {
-    const label = itemLabel(item) ?? t('shopping.itemFallback');
+    const label = shownLabel(item) ?? t('shopping.itemFallback');
     const flagged = possibleMatchIds.has(item.id);
     return (
       <TouchableOpacity
@@ -467,7 +467,7 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
 
       {editingItem && (
         <QuantityModal
-          name={itemLabel(editingItem) ?? t('shopping.itemFallback')}
+          name={shownLabel(editingItem) ?? t('shopping.itemFallback')}
           initial={editingItem.quantity ?? 0}
           onSave={saveItem}
           labels={labels}

@@ -92,21 +92,21 @@ export default function SettingsScreen() {
 
       <View style={styles.section}>
         <Text style={styles.sectionLabel}>{t('settings.account')}</Text>
-        <View style={styles.card}>
+        <Card>
           <Row label={t('settings.username')} value={user?.username ?? '—'} />
           {user?.fullName ? <Row label={t('settings.name')} value={user.fullName} /> : null}
           {user?.email ? <Row label={t('settings.email')} value={user.email} /> : null}
           {user?.admin ? <Row label={t('settings.role')} value={t('settings.admin')} /> : null}
-        </View>
+        </Card>
       </View>
 
       <View style={styles.section}>
         <Text style={styles.sectionLabel}>{t('settings.server')}</Text>
-        <View style={styles.card}>
+        <Card>
           <Row label={t('settings.url')} value={serverUrl || '—'} mono />
           {user?.group ? <Row label={t('settings.group')} value={user.group} /> : null}
           {user?.household ? <Row label={t('settings.household')} value={user.household} /> : null}
-        </View>
+        </Card>
       </View>
 
       <View style={styles.section}>
@@ -210,13 +210,13 @@ export default function SettingsScreen() {
 
       <View style={styles.section}>
         <Text style={styles.sectionLabel}>{t('settings.app')}</Text>
-        <View style={styles.card}>
+        <Card>
           <Row label={t('settings.version')} value={Constants.expoConfig?.version ?? '1.0.0'} />
           <TouchableOpacity style={styles.guideRow} onPress={openStoreListing} accessibilityRole="button">
             <Text style={styles.guideText}>{t('settings.rateApp')}</Text>
             <Text style={styles.chevron}>›</Text>
           </TouchableOpacity>
-        </View>
+        </Card>
       </View>
 
       <RecipeSortModal
@@ -261,10 +261,21 @@ function ShowHideRow({ label, value, onChange }: {
   );
 }
 
-function Row({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+/** A card of rows; the last one has no divider, which would show along the rounded bottom edge. */
+function Card({ children }: { children: React.ReactNode }) {
+  const styles = useStyles();
+  const rows = React.Children.toArray(children).filter(React.isValidElement) as React.ReactElement<{ last?: boolean }>[];
+  return (
+    <View style={styles.card}>
+      {rows.map((row, i) => (i === rows.length - 1 && row.type === Row ? React.cloneElement(row, { last: true }) : row))}
+    </View>
+  );
+}
+
+function Row({ label, value, mono, last }: { label: string; value: string; mono?: boolean; last?: boolean }) {
   const rowStyles = useRowStyles();
   return (
-    <View style={rowStyles.row}>
+    <View style={[rowStyles.row, last && { borderBottomWidth: 0 }]}>
       <Text style={rowStyles.label}>{label}</Text>
       <Text style={[rowStyles.value, mono && rowStyles.mono]} numberOfLines={1}>{value}</Text>
     </View>
