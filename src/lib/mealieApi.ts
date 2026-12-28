@@ -274,8 +274,10 @@ async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs =
   }
 }
 
-// A proxy that can't reach Mealie answers with a whole web page. Show its title, not its source.
+// A proxy that can't reach Mealie answers with a whole web page (show its title, not its source)
+// or a bare "error code: 502", which only repeats the status shown in front of it.
 function errorBody(text: string): string {
+  if (/^\s*error code:\s*\d+\s*$/i.test(text)) return "the server can't be reached";
   if (!/^\s*<(?:!doctype|html|!--)/i.test(text)) return text.slice(0, 300);
   return /<title>([^<]*)<\/title>/i.exec(text)?.[1].trim() || 'the server returned an error page';
 }
