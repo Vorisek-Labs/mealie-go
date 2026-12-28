@@ -4,7 +4,7 @@ import {
   TextInput, TouchableOpacity, View, ScrollView,
 } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { RouteProp } from '@react-navigation/native';
+import { RouteProp, useFocusEffect } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShoppingListDetail } from '../hooks/useShoppingLists';
@@ -47,10 +47,12 @@ export default function ShoppingListDetailScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
   const { listId, listName } = route.params;
   const {
-    list, labels, loading, error, refresh,
+    list, labels, loading, error, refresh, reload,
     addItem, toggleItem, editItem, deleteItem,
     addFromMealPlanWeeks, addRecipes, removeRecipe, mergeDuplicates, duplicateCount,
   } = useShoppingListDetail(listId);
+
+  useFocusEffect(useCallback(() => { reload(); }, [reload]));
 
   const [newItem, setNewItem] = useState('');
   const [newQty, setNewQty] = useState('');

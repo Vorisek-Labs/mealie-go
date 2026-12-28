@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, Image, Linking, Modal, ScrollView, Share,
+  ActivityIndicator, Alert, Image, Linking, Modal, NativeScrollEvent, NativeSyntheticEvent, ScrollView, Share,
   StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -166,6 +166,8 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
   const [viewerImage, setViewerImage] = useState<ViewableImage | null>(null);
   const insets = useSafeAreaInsets();
   const [underStatusBar, setUnderStatusBar] = useState(false);
+  const trackStatusBar = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
+    setUnderStatusBar(e.nativeEvent.contentOffset.y > 150);
 
   const [showListPicker, setShowListPicker] = useState(false);
   const [shoppingLists, setShoppingLists] = useState<ShoppingList[]>([]);
@@ -547,8 +549,11 @@ export default function RecipeDetailScreen({ navigation, route }: Props) {
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        onScroll={e => setUnderStatusBar(e.nativeEvent.contentOffset.y > 150)}
-        scrollEventThrottle={32}
+        onScroll={trackStatusBar}
+        // A fast fling can drop the last scroll event, so also read where it came to rest.
+        onScrollEndDrag={trackStatusBar}
+        onMomentumScrollEnd={trackStatusBar}
+        scrollEventThrottle={16}
       >
         {/* The buttons over the photo are placed against this, not the whole page. */}
         <View>

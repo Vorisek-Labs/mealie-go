@@ -63,6 +63,14 @@ export function useShoppingListDetail(listId: string) {
 
   useEffect(() => { refresh(); }, [refresh]);
 
+  // Re-reads with no spinner, for coming back to a list that was left open: recipes may
+  // have been added to it from another tab. A failure keeps what's shown.
+  const reload = useCallback(async () => {
+    try {
+      setList(await api.getShoppingList(listId));
+    } catch { /* pull to refresh reports errors */ }
+  }, [listId]);
+
   // Mealie answers with what it changed (created / updated / deleted items), not with the item. Adding
   // text that is already on the list makes Mealie merge it into that line and report it as updated, so
   // apply all three kinds rather than assuming one new item.
@@ -179,7 +187,7 @@ export function useShoppingListDetail(listId: string) {
   const duplicateCount = list ? planMerge(list.listItems).removedIds.length : 0;
 
   return {
-    list, labels, loading, error, refresh,
+    list, labels, loading, error, refresh, reload,
     addItem, toggleItem, editItem, deleteItem,
     addFromMealPlanWeeks, addRecipes, removeRecipe, mergeDuplicates, duplicateCount,
   };
