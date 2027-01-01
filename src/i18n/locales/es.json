@@ -1,7 +1,8 @@
 {
   "session": {
     "expiredTitle": "Sesión cerrada",
-    "expiredMsg": "Tu sesión ya no es válida. Vuelve a iniciar sesión."
+    "expiredMsg": "Tu sesión ya no es válida. Vuelve a iniciar sesión.",
+    "awayMsg": "No has abierto la app durante el tiempo fijado en Ajustes. Vuelve a iniciar sesión."
   },
   "common": {
     "timeout": "El servidor tardó demasiado en responder.",
@@ -544,7 +545,16 @@
       "blue": "Azul",
       "purple": "Morado",
       "red": "Rojo"
-    }
+    },
+    "signInSection": "Inicio de sesión",
+    "autoSignOut": "Cierre de sesión automático",
+    "on": "Sí",
+    "off": "No",
+    "signOutAfter": "Cerrar sesión tras",
+    "hours": "Horas",
+    "days": "Días",
+    "autoSignOutOffHint": "Tu sesión se mantiene abierta. Cuando caduca en el servidor, la app vuelve a iniciarla con tu contraseña guardada. Si no hay contraseña guardada, tendrás que iniciarla tú.",
+    "autoSignOutOnHint": "Se cerrará tu sesión cuando lleves este tiempo sin abrir la app."
   },
   "welcome": {
     "title": "Bienvenido a Mealie Go",
@@ -606,7 +616,8 @@
       "tips": [
         "Cambia cómo se muestran las cantidades de los ingredientes entre «Como está escrito» y «Métrico».",
         "Comprueba a qué servidor, grupo y hogar estás conectado actualmente.",
-        "Cierra sesión aquí para conectarte a un servidor Mealie diferente."
+        "Cierra sesión aquí para conectarte a un servidor Mealie diferente.",
+        "Activa el cierre de sesión automático para que tu sesión se cierre tras cierto número de horas o días sin abrir la app."
       ]
     }
   }

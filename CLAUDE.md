@@ -2495,3 +2495,12 @@ All source files scaffolded and ready for `npm install + prebuild`:
   item's own category.
 - Meal plan servings live on the device (`lib/planServings.ts`), since Mealie stores none, and scale "From meal plan".
 - Rounder `radius` tokens and a pill behind the active tab (Material 3 look, asked for in a review).
+
+### v1.12.0: staying signed in (GitHub #14)
+- A 401 makes `request()`/`requestMultipart()` sign in again with the saved password (`renewSession` in `mealieApi.ts`) and
+  repeat the call once. Only for the signed-in user's own saved account, and only one try per expired token, because Mealie
+  locks accounts after repeated wrong passwords. If the server can't be reached, the user stays signed in.
+- Mealie before 3.25 puts no `iat` in its tokens, so those are refreshed at every launch.
+- Settings > Sign-in > Auto sign-out (`lib/autoSignOut.ts`), off by default: signs out after the chosen hours/days without
+  opening the app. The time away must be checked before `markActive()` resets it.
+- SSO and API-token sessions have no saved password, so the server's `TOKEN_TIME` still limits them.

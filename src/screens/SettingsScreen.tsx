@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Constants from 'expo-constants';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +14,8 @@ import {
   getAttachmentsPreference, getStepPhotosPreference, setAttachmentsPreference, setStepPhotosPreference,
 } from '../lib/collapsePrefs';
 import type { ShowHidePreference } from '../lib/collapsePrefs';
+import { DEFAULT_AUTO_SIGN_OUT, getAutoSignOut, markActive, setAutoSignOut } from '../lib/autoSignOut';
+import type { AutoSignOut } from '../lib/autoSignOut';
 import { openStoreListing } from '../lib/reviewPrompt';
 import RecipeSortModal from '../components/RecipeSortModal';
 import { navigateToGuide } from '../navigation/navigateToGuide';
@@ -91,7 +93,10 @@ export default function SettingsScreen() {
   return (
     // The inset is outside the ScrollView so that scrolled rows stop below the status bar.
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: 56 - insets.top }]}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingTop: 56 - insets.top }]}
+        keyboardShouldPersistTaps="handled"
+      >
         <Text style={styles.pageTitle}>{t('settings.title')}</Text>
 
         <View style={styles.section}>
@@ -112,6 +117,8 @@ export default function SettingsScreen() {
             {user?.household ? <Row label={t('settings.household')} value={user.household} /> : null}
           </Card>
         </View>
+
+        <AutoSignOutSection />
 
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>{t('settings.preferences')}</Text>
@@ -239,16 +246,91 @@ export default function SettingsScreen() {
   );
 }
 
+function AutoSignOutSection() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { t } = useTranslation();
+  const [pref, setPref] = useState<AutoSignOut>(DEFAULT_AUTO_SIGN_OUT);
+  const [amountText, setAmountText] = useState(String(DEFAULT_AUTO_SIGN_OUT.amount));
+
+  useEffect(() => {
+    getAutoSignOut().then(saved => {
+      setPref(saved);
+      setAmountText(String(saved.amount));
+    });
+  }, []);
+
+  const change = async (next: Partial<AutoSignOut>) => {
+    const updated = { ...pref, ...next };
+    setPref(updated);
+    await markActive();
+    await setAutoSignOut(updated);
+  };
+
+  const changeAmount = (text: string) => {
+    const digits = text.replace(/[^0-9]/g, '');
+    setAmountText(digits);
+    if (Number(digits) >= 1) change({ amount: Number(digits) });
+  };
+
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionLabel}>{t('settings.signInSection')}</Text>
+      <View style={styles.card}>
+        <SegmentedRow
+          label={t('settings.autoSignOut')}
+          value={pref.enabled ? 'on' : 'off'}
+          choices={[{ value: 'off', label: t('settings.off') }, { value: 'on', label: t('settings.on') }]}
+          onChange={value => change({ enabled: value === 'on' })}
+        />
+        {pref.enabled && (
+          <SegmentedRow
+            label={t('settings.signOutAfter')}
+            value={pref.unit}
+            choices={[{ value: 'hours', label: t('settings.hours') }, { value: 'days', label: t('settings.days') }]}
+            onChange={unit => change({ unit })}
+          >
+            <TextInput
+              style={styles.amountInput}
+              value={amountText}
+              onChangeText={changeAmount}
+              onBlur={() => setAmountText(String(pref.amount))}
+              keyboardType="number-pad"
+              maxLength={3}
+              selectTextOnFocus
+              selectionColor={colors.primary}
+              accessibilityLabel={t('settings.signOutAfter')}
+            />
+          </SegmentedRow>
+        )}
+        <Text style={styles.prefHint}>
+          {t(pref.enabled ? 'settings.autoSignOutOnHint' : 'settings.autoSignOutOffHint')}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 function ShowHideRow({ label, value, onChange }: {
   label: string; value: ShowHidePreference; onChange: (value: ShowHidePreference) => void;
 }) {
-  const styles = useStyles();
   const { t } = useTranslation();
+  const choices = SHOW_HIDE_CHOICES.map(c => ({ value: c.value, label: t(c.labelKey) }));
+  return <SegmentedRow label={label} value={value} choices={choices} onChange={onChange} />;
+}
+
+/** A label with a pick-one control; children sit just before the control. */
+function SegmentedRow<T extends string>({ label, value, choices, onChange, children }: {
+  label: string; value: T; choices: { value: T; label: string }[]; onChange: (value: T) => void;
+  children?: React.ReactNode;
+}) {
+  const styles = useStyles();
   return (
     <View style={styles.prefRow}>
-      <Text style={styles.prefLabel}>{label}</Text>
+      <Text style={[styles.prefLabel, styles.prefLabelShrink]}>{label}</Text>
+      {children}
       <View style={styles.segmented}>
-        {SHOW_HIDE_CHOICES.map(choice => (
+        {choices.map(choice => (
           <TouchableOpacity
             key={choice.value}
             style={[styles.segment, value === choice.value && styles.segmentActive]}
@@ -257,7 +339,7 @@ function ShowHideRow({ label, value, onChange }: {
             accessibilityState={{ selected: value === choice.value }}
           >
             <Text style={[styles.segmentText, value === choice.value && styles.segmentTextActive]}>
-              {t(choice.labelKey)}
+              {choice.label}
             </Text>
           </TouchableOpacity>
         ))}
@@ -320,6 +402,13 @@ const useStyles = makeStyles((colors) => StyleSheet.create({
     paddingVertical: spacing.sm + 2,
   },
   prefLabel: { fontSize: typography.size.md, color: colors.textSecondary },
+  prefLabelShrink: { flex: 1, marginRight: spacing.sm },
+  prefHint: { fontSize: typography.size.sm, color: colors.textSecondary, paddingBottom: spacing.sm + 2 },
+  amountInput: {
+    width: 56, marginRight: spacing.sm, paddingVertical: spacing.xs, textAlign: 'center',
+    fontSize: typography.size.md, color: colors.textPrimary, backgroundColor: colors.surfaceElevated,
+    borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
+  },
   segmented: {
     flexDirection: 'row', backgroundColor: colors.surfaceElevated,
     borderRadius: radius.md, padding: 3, borderWidth: 1, borderColor: colors.border,

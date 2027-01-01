@@ -1,7 +1,8 @@
 {
   "session": {
     "expiredTitle": "Déconnecté",
-    "expiredMsg": "Votre session n’est plus valide. Veuillez vous reconnecter."
+    "expiredMsg": "Votre session n’est plus valide. Veuillez vous reconnecter.",
+    "awayMsg": "Vous n’avez pas ouvert l’application pendant la durée définie dans les réglages. Veuillez vous reconnecter."
   },
   "common": {
     "timeout": "Le serveur a mis trop de temps à répondre.",
@@ -544,7 +545,16 @@
       "blue": "Bleu",
       "purple": "Violet",
       "red": "Rouge"
-    }
+    },
+    "signInSection": "Connexion",
+    "autoSignOut": "Déconnexion automatique",
+    "on": "Oui",
+    "off": "Non",
+    "signOutAfter": "Se déconnecter après",
+    "hours": "Heures",
+    "days": "Jours",
+    "autoSignOutOffHint": "Vous restez connecté. Quand la session du serveur expire, l’application se reconnecte avec votre mot de passe enregistré. Sans mot de passe enregistré, vous devrez vous reconnecter vous-même.",
+    "autoSignOutOnHint": "Vous serez déconnecté si vous n’ouvrez pas l’application pendant cette durée."
   },
   "welcome": {
     "title": "Bienvenue sur Mealie Go",
@@ -606,7 +616,8 @@
       "tips": [
         "Changez la façon dont les quantités d'ingrédients sont affichées entre « Tel qu'écrit » et « Métrique ».",
         "Vérifiez à quel serveur, groupe et foyer vous êtes actuellement connecté.",
-        "Déconnectez-vous ici pour vous connecter à un autre serveur Mealie."
+        "Déconnectez-vous ici pour vous connecter à un autre serveur Mealie.",
+        "Activez la déconnexion automatique pour être déconnecté après un certain nombre d’heures ou de jours sans ouvrir l’application."
       ]
     }
   }

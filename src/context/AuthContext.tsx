@@ -2,8 +2,10 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { Alert, AppState } from 'react-native';
 import {
   api, getServerUrl, getToken, saveServerUrl, saveToken, clearCredentials, setUnauthorizedListener,
+  setTokenRenewedListener,
   saveProfile, getSavedProfile,
 } from '../lib/mealieApi';
+import { awayTooLong, markActive } from '../lib/autoSignOut';
 import i18n from '../i18n';
 import { clearRecipeFilterOptionsCache } from '../hooks/useRecipeFilterOptions';
 import type { UserProfile } from '../types';
@@ -16,7 +18,7 @@ import type { UserProfile } from '../types';
 // lifetime (iat..exp), refresh. A fixed 6h timer used to do this, which
 // loses the session outright on a server whose TOKEN_TIME is under 6h
 // (Mealie allows down to 1h, and since v3.25 recommends lowering it).
-// Tokens without iat fall back to the old 6h cadence.
+// Tokens without iat are refreshed at every launch, then every 6h.
 const CHECK_INTERVAL_MS = 15 * 60 * 1000;
 const FALLBACK_REFRESH_MS = 6 * 60 * 60 * 1000;
 
@@ -44,8 +46,8 @@ function refreshDue(token: string, lastRefreshAt: number): boolean {
     return now >= claims.iat + (claims.exp - claims.iat) / 2;
   }
   // Mealie before v3.25 signs tokens with exp only (no iat; checked at
-  // v2.0.0 and v3.0.0), so the lifetime is unknown: keep the old 6h cadence,
-  // and also refresh when under an hour is left, which covers a short
+  // v2.0.0 and v3.0.0), so the lifetime is unknown: refresh at launch and
+  // every 6h after that, and also when under an hour is left, which covers a short
   // TOKEN_TIME that the 6h timer alone would miss.
   if (claims?.exp && claims.exp - now < 3600) return true;
   return Date.now() - lastRefreshAt >= FALLBACK_REFRESH_MS;
@@ -91,6 +93,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const [url, tok] = await Promise.all([getServerUrl(), getToken()]);
       if (!url || !tok) return;
+      if (await awayTooLong()) {
+        await clearCredentials();
+        Alert.alert(i18n.t('session.expiredTitle'), i18n.t('session.awayMsg'));
+        return;
+      }
+      markActive().catch(() => {});
       setServerUrl(url);
       setToken(tok);
       const profile = await api.getSelf();
@@ -119,12 +127,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => { if (user) saveProfile(user).catch(() => {}); }, [user]);
 
-  const lastRefreshRef = useRef(Date.now());
+  // 0 so a launch counts as due: with a clock that started at launch, someone who
+  // only opens the app briefly would never reach the 6h mark.
+  const lastRefreshRef = useRef(0);
   const silentRefresh = useCallback(async () => {
     if (!signedInRef.current) return;
     try {
       if (!refreshDue(await getToken(), lastRefreshRef.current)) return;
       const { access_token } = await api.refreshToken();
+      if (!signedInRef.current) return;
       await saveToken(access_token);
       lastRefreshRef.current = Date.now();
       setToken(access_token);
@@ -137,23 +148,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // A session restored at launch may already be past its halfway point.
   useEffect(() => { if (user) silentRefresh(); }, [user, silentRefresh]);
 
-  useEffect(() => {
-    const interval = setInterval(silentRefresh, CHECK_INTERVAL_MS);
-    const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') silentRefresh();
-    });
-    return () => {
-      clearInterval(interval);
-      subscription.remove();
-    };
-  }, [silentRefresh]);
-
   const signIn = useCallback(async (url: string, tok: string, profile: UserProfile) => {
     await Promise.all([saveServerUrl(url), saveToken(tok)]);
     setServerUrl(url.replace(/\/$/, ''));
     setToken(tok);
     setUser(profile);
     signedInRef.current = true;
+    lastRefreshRef.current = Date.now();
+    markActive().catch(() => {});
     setJustSignedIn(true);
   }, []);
 
@@ -167,6 +169,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     setServerUrl('');
     setToken('');
+  }, []);
+
+  useEffect(() => {
+    // The time away is checked before it is reset. That holds for the timer too:
+    // one left over from before the phone slept can fire ahead of 'active'.
+    const onActive = async () => {
+      if (signedInRef.current && await awayTooLong()) {
+        if (!signedInRef.current) return;
+        signedInRef.current = false;
+        await logout();
+        Alert.alert(i18n.t('session.expiredTitle'), i18n.t('session.awayMsg'));
+        return;
+      }
+      if (!signedInRef.current) return;
+      markActive().catch(() => {});
+      silentRefresh();
+    };
+    const interval = setInterval(() => {
+      if (AppState.currentState === 'active') onActive();
+    }, CHECK_INTERVAL_MS);
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') onActive();
+      else if (state === 'background' && signedInRef.current) markActive().catch(() => {});
+    });
+    return () => {
+      clearInterval(interval);
+      subscription.remove();
+    };
+  }, [silentRefresh, logout]);
+
+  useEffect(() => {
+    setTokenRenewedListener(tok => {
+      lastRefreshRef.current = Date.now();
+      setToken(tok);
+    });
+    return () => setTokenRenewedListener(null);
   }, []);
 
   // Confirmed with /users/self first, so a single route answering 401 can't sign

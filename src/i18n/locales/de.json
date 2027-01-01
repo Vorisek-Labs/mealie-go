@@ -1,7 +1,8 @@
 {
   "session": {
     "expiredTitle": "Abgemeldet",
-    "expiredMsg": "Deine Anmeldung ist nicht mehr gültig. Bitte melde dich erneut an."
+    "expiredMsg": "Deine Anmeldung ist nicht mehr gültig. Bitte melde dich erneut an.",
+    "awayMsg": "Du hast die App länger nicht geöffnet, als in den Einstellungen festgelegt ist. Bitte melde dich erneut an."
   },
   "common": {
     "timeout": "Der Server hat zu lange nicht geantwortet.",
@@ -544,7 +545,16 @@
       "blue": "Blau",
       "purple": "Lila",
       "red": "Rot"
-    }
+    },
+    "signInSection": "Anmeldung",
+    "autoSignOut": "Automatisch abmelden",
+    "on": "An",
+    "off": "Aus",
+    "signOutAfter": "Abmelden nach",
+    "hours": "Stunden",
+    "days": "Tagen",
+    "autoSignOutOffHint": "Du bleibst angemeldet. Wenn die Anmeldung am Server abläuft, meldet sich die App mit deinem gespeicherten Passwort wieder an. Ohne gespeichertes Passwort musst du dich selbst anmelden.",
+    "autoSignOutOnHint": "Du wirst abgemeldet, wenn du die App so lange nicht geöffnet hast."
   },
   "welcome": {
     "title": "Willkommen bei Mealie Go",
@@ -606,7 +616,8 @@
       "tips": [
         "Wechsle, wie Zutatenmengen angezeigt werden, zwischen „Wie angegeben“ und „Metrisch“.",
         "Überprüfe, mit welchem Server, welcher Gruppe und welchem Haushalt du gerade verbunden bist.",
-        "Melde dich hier ab, um dich mit einem anderen Mealie-Server zu verbinden."
+        "Melde dich hier ab, um dich mit einem anderen Mealie-Server zu verbinden.",
+        "Schalte „Automatisch abmelden“ ein, um nach einer bestimmten Zahl von Stunden oder Tagen ohne Öffnen der App abgemeldet zu werden."
       ]
     }
   }

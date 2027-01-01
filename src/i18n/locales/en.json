@@ -1,7 +1,8 @@
 {
   "session": {
     "expiredTitle": "Signed out",
-    "expiredMsg": "Your sign-in is no longer valid. Please sign in again."
+    "expiredMsg": "Your sign-in is no longer valid. Please sign in again.",
+    "awayMsg": "You hadn't opened the app for the time set in Settings. Please sign in again."
   },
   "common": {
     "timeout": "The server took too long to respond.",
@@ -544,7 +545,16 @@
       "blue": "Blue",
       "purple": "Purple",
       "red": "Red"
-    }
+    },
+    "signInSection": "Sign-in",
+    "autoSignOut": "Auto sign-out",
+    "on": "On",
+    "off": "Off",
+    "signOutAfter": "Sign out after",
+    "hours": "Hours",
+    "days": "Days",
+    "autoSignOutOffHint": "You stay signed in. When the server's sign-in runs out, the app signs in again with your saved password. Without a saved password, you'll have to sign in yourself.",
+    "autoSignOutOnHint": "You'll be signed out when you haven't opened the app for this long."
   },
   "welcome": {
     "title": "Welcome to Mealie Go",
@@ -606,7 +616,8 @@
       "tips": [
         "Switch how ingredient amounts are shown between \"As Written\" and \"Metric\".",
         "Check which server, group, and household you're currently connected to.",
-        "Sign out here to connect to a different Mealie server."
+        "Sign out here to connect to a different Mealie server.",
+        "Turn on Auto sign-out to be signed out after a number of hours or days without opening the app."
       ]
     }
   }
