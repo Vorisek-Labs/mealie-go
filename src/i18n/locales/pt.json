@@ -1,7 +1,8 @@
 {
   "session": {
     "expiredTitle": "Sessão encerrada",
-    "expiredMsg": "Sua sessão não é mais válida. Entre novamente."
+    "expiredMsg": "Sua sessão não é mais válida. Entre novamente.",
+    "awayMsg": "Você não abriu o app durante o tempo definido nas configurações. Entre novamente."
   },
   "common": {
     "timeout": "O servidor demorou demais para responder.",
@@ -544,7 +545,16 @@
       "blue": "Azul",
       "purple": "Roxo",
       "red": "Vermelho"
-    }
+    },
+    "signInSection": "Acesso",
+    "autoSignOut": "Saída automática",
+    "on": "Sim",
+    "off": "Não",
+    "signOutAfter": "Sair após",
+    "hours": "Horas",
+    "days": "Dias",
+    "autoSignOutOffHint": "Você continua conectado. Quando a sessão do servidor expira, o app entra novamente com sua senha salva. Sem uma senha salva, você precisará entrar manualmente.",
+    "autoSignOutOnHint": "Sua sessão será encerrada quando você ficar esse tempo sem abrir o app."
   },
   "welcome": {
     "title": "Bem-vindo ao Mealie Go",
@@ -606,7 +616,8 @@
       "tips": [
         "Alterne como as quantidades dos ingredientes são exibidas entre \"Como escrito\" e \"Métrico\".",
         "Verifique a qual servidor, grupo e residência você está conectado no momento.",
-        "Saia da conta aqui para se conectar a um servidor Mealie diferente."
+        "Saia da conta aqui para se conectar a um servidor Mealie diferente.",
+        "Ative a saída automática para encerrar a sessão após certo número de horas ou dias sem abrir o app."
       ]
     }
   }

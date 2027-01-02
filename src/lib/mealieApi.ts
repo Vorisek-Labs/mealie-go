@@ -255,6 +255,57 @@ function unauthorized(): Error {
   return new Error('UNAUTHORIZED');
 }
 
+// Told when an expired sign-in was replaced using the saved password, so images
+// (which send the token themselves) get the new one too.
+let onTokenRenewed: ((token: string) => void) | null = null;
+
+export function setTokenRenewedListener(listener: ((token: string) => void) | null) {
+  onTokenRenewed = listener;
+}
+
+let renewal: Promise<boolean> | null = null;
+// The token whose saved password the server refused. Mealie locks an account
+// after a few wrong passwords, so each expired token gets one attempt only.
+let refusedToken = '';
+
+/**
+ * Called when the server refuses `staleToken`. Signs in again with the saved
+ * password, if there is one for the signed-in user. True means a working token is
+ * now saved and the request can be repeated. Throws if the server couldn't be
+ * reached, which says nothing about whether the password is still right.
+ */
+function renewSession(staleToken: string): Promise<boolean> {
+  renewal ??= signInWithSavedPassword(staleToken).finally(() => { renewal = null; });
+  return renewal;
+}
+
+async function signInWithSavedPassword(staleToken: string): Promise<boolean> {
+  const [serverUrl, current, profile, accounts] = await Promise.all([
+    getServerUrl(), getToken(), getSavedProfile(), getSavedAccounts(),
+  ]);
+  if (!serverUrl || !current) return false; // signed out meanwhile
+  if (current !== staleToken) return true; // another request already renewed it
+  if (!profile || staleToken === refusedToken) return false;
+  // Only ever the same person: a server can have several saved accounts.
+  const names = [profile.username, profile.email].filter(Boolean).map(n => n!.toLowerCase());
+  const account = accounts.find(a => a.serverUrl === serverUrl && names.includes(a.username.toLowerCase()));
+  if (!account) return false;
+
+  let result: { token: string; serverUrl: string };
+  try {
+    result = await login(serverUrl, account.username, account.password, await getProxyHeaders());
+  } catch (e) {
+    if (!(e instanceof LoginRefusedError)) throw e;
+    refusedToken = staleToken;
+    return false;
+  }
+  if ((await getToken()) !== staleToken) return false; // signed out while this ran
+  await saveToken(result.token);
+  if (result.serverUrl !== serverUrl) await saveServerUrl(result.serverUrl);
+  onTokenRenewed?.(result.token);
+  return true;
+}
+
 // A server that accepts the connection and then never answers would otherwise
 // leave a screen spinning forever. Writes and whole-library reads get longer.
 const READ_TIMEOUT_MS = 30_000;
@@ -283,7 +334,9 @@ function errorBody(text: string): string {
 }
 
 // timeoutMs 0 means no limit, for calls where the server does long work.
-async function request<T>(path: string, options: RequestInit & { timeoutMs?: number } = {}): Promise<T> {
+async function request<T>(
+  path: string, options: RequestInit & { timeoutMs?: number } = {}, renewed = false
+): Promise<T> {
   const [serverUrl, token, proxyHeaders] = await Promise.all([getServerUrl(), getToken(), getProxyHeaders()]);
   const headers = {
     ...headersToRecord(proxyHeaders),
@@ -296,7 +349,10 @@ async function request<T>(path: string, options: RequestInit & { timeoutMs?: num
   const doFetch = (base: string) => fetchWithTimeout(`${base}${path}`, { ...options, headers }, timeoutMs);
 
   const res = await retryOnRedirectDowngrade(await doFetch(serverUrl), serverUrl, doFetch);
-  if (res.status === 401) throw unauthorized();
+  if (res.status === 401) {
+    if (!renewed && await renewSession(token)) return request<T>(path, options, true);
+    throw unauthorized();
+  }
   if (!res.ok) {
     const text = await res.text().catch(() => res.statusText);
     throw new Error(`${res.status}: ${errorBody(text)}`);
@@ -447,13 +503,16 @@ async function streamRecipeImport(
   });
 }
 
-async function requestMultipart<T>(path: string, method: string, form: FormData): Promise<T> {
+async function requestMultipart<T>(path: string, method: string, form: FormData, renewed = false): Promise<T> {
   const [serverUrl, token, proxyHeaders] = await Promise.all([getServerUrl(), getToken(), getProxyHeaders()]);
   const headers = { ...headersToRecord(proxyHeaders), Authorization: `Bearer ${token}` };
   const doFetch = (base: string) => fetch(`${base}${path}`, { method, headers, body: form });
 
   const res = await retryOnRedirectDowngrade(await doFetch(serverUrl), serverUrl, doFetch);
-  if (res.status === 401) throw unauthorized();
+  if (res.status === 401) {
+    if (!renewed && await renewSession(token)) return requestMultipart<T>(path, method, form, true);
+    throw unauthorized();
+  }
   if (!res.ok) {
     const text = await res.text().catch(() => res.statusText);
     throw new Error(`${res.status}: ${errorBody(text)}`);
@@ -532,6 +591,9 @@ function buildRecipeQuery(params?: RecipeQueryParams): URLSearchParams {
   return q;
 }
 
+/** The server answered and said no, as opposed to not being reachable. */
+class LoginRefusedError extends Error {}
+
 // Returns the resolved serverUrl alongside the token — see
 // retryOnRedirectDowngrade above; the initial URL the user entered may not
 // be the one that actually worked (e.g. it force-redirects to the other
@@ -561,6 +623,8 @@ export async function login(
   }
 
   if (!res.ok) {
+    const refused = res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429;
+    const LoginError = refused ? LoginRefusedError : Error;
     const text = await res.text().catch(() => '');
     let parsed: { detail?: unknown } | undefined;
     let isJson = true;
@@ -573,13 +637,13 @@ export async function login(
     if (isJson && typeof parsed?.detail === 'string') {
       // A real message from Mealie itself -- e.g. "User is locked out"
       // after too many failed attempts (HTTP 423).
-      throw new Error(parsed.detail);
+      throw new LoginError(parsed.detail);
     }
     if (isJson) {
       // Valid JSON but no usable detail -- this is what Mealie's own auth
       // handler returns for a plain wrong username/password (a bare 401
       // with no detail message), so keep the friendly, expected message.
-      throw new Error('Invalid username or password');
+      throw new LoginError('Invalid username or password');
     }
     // Not JSON at all -- this response didn't come from Mealie's own auth
     // handler, which always returns JSON. Most likely something in front
@@ -588,7 +652,7 @@ export async function login(
     // header, an IP allowlist, or a block page. Showing "invalid username
     // or password" here would be actively misleading, since the actual
     // credentials were never checked.
-    throw new Error(`${res.status}: ${errorBody(text) || res.statusText}`);
+    throw new LoginError(`${res.status}: ${errorBody(text) || res.statusText}`);
   }
   const data = await res.json();
   return { token: data.access_token as string, serverUrl: resolvedBase };
